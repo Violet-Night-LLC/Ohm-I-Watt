@@ -122,6 +122,17 @@
 
 .circuit-view-tabs { margin-top: 10px; }
 .micro-svg { width: 100%; display: block; margin-top: 6px; }
+.circuit-derivation {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(138, 230, 0, 0.18);
+  border-radius: 10px;
+  background: rgba(138, 230, 0, 0.04);
+  font-size: 13px;
+  overflow-x: auto;
+}
 .circuit-ion { fill: #16240d; stroke: rgba(138, 230, 0, 0.4); stroke-width: 1.2; }
 .micro-flash { fill: none; stroke: #FFB86B; stroke-width: 1.6; pointer-events: none; }
 

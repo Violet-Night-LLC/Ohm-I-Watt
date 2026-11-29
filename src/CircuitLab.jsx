@@ -151,8 +151,9 @@ const MICRO_MODES = [
   { id: 'atomic', label: 'Atomic scale' },
 ]
 const STAGE_TABS = [{ id: 'circuit', label: 'Circuit' }, ...MICRO_MODES]
+const CROSS_DT = 2
 const MICRO_CAPTIONS = {
-  cross: 'Current is charge per second through one marked plane — the counter is slowed for viewing; the real rate is shown below it.',
+  cross: 'Current is charge per second through one marked plane — the shaded slab is the volume |v_d|Δt·A that empties through the plane in the next Δt: I·Δt = ne·|v_d|Δt·A ⇒ I = ne|v_d|A.',
   geometry: 'R = ρL/A: drag the length and area sliders and watch the wire — and its resistance — reshape.',
   atomic: 'Drift is a biased random walk: electrons scatter off the ion cores. Higher ρ materials scatter far more often — that is the resistance you feel.',
 }
@@ -165,6 +166,9 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
   const particlesRef = useRef([])
   const flashLivesRef = useRef([])
   const countNRef = useRef(0)
+  const slabRef = useRef(null)
+  const sweptTextRef = useRef(null)
+  const crossRef = useRef({ t: 0, swept: 0 })
 
   const dir = mode === 'atomic' || flowMode === 'electron' ? -1 : 1
   const speed = 50 + 95 * Math.log10(Math.max(sim.driftV, 1e-8) * 1e4 + 1)
@@ -193,6 +197,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
     countNRef.current = 0
     particlesRef.current = []
     flashLivesRef.current = []
+    crossRef.current = { t: 0, swept: 0 }
     const tick = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
@@ -208,8 +213,27 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
             vy: 0,
             vxJit: 0,
             collideIn: Math.random() * 2,
+            inSlab: false,
           }))
           countNRef.current = 0
+        }
+        let slabW = 0
+        if (s.mode === 'cross') {
+          const cr = crossRef.current
+          cr.t += dt
+          if (cr.t >= CROSS_DT) {
+            if (sweptTextRef.current) {
+              sweptTextRef.current.textContent = `last Δt: ${cr.swept} e⁻ ≈ ${(cr.swept * 1.6e-19).toExponential(1)} C crossed`
+            }
+            cr.t = 0
+            cr.swept = 0
+          }
+          slabW = s.speed * Math.max(0, CROSS_DT - cr.t)
+          const slab = slabRef.current
+          if (slab) {
+            slab.setAttribute('x', (s.dir < 0 ? 470 : 470 - slabW).toFixed(1))
+            slab.setAttribute('width', slabW.toFixed(1))
+          }
         }
         for (let i = 0; i < kids.length; i += 1) {
           const p = particlesRef.current[i]
@@ -241,9 +265,18 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
           } else {
             const prevX = p.x
             p.x += s.dir * s.speed * dt
-            if (s.mode === 'cross' && countRef.current) {
+            if (s.mode === 'cross') {
               const crossed = s.dir < 0 ? (prevX > 470 && p.x <= 470) : (prevX < 470 && p.x >= 470)
-              if (crossed) countNRef.current += 1
+              if (crossed) {
+                countNRef.current += 1
+                crossRef.current.swept += 1
+              }
+              const inSlab = s.dir < 0 ? (p.x > 470 && p.x <= 470 + slabW) : (p.x < 470 && p.x >= 470 - slabW)
+              if (inSlab !== p.inSlab) {
+                p.inSlab = inSlab
+                if (inSlab) kids[i].setAttribute('fill', '#FFB86B')
+                else kids[i].removeAttribute('fill')
+              }
             }
           }
           if (p.x < b.x0) { p.x = b.x1; p.y = b.y0 + Math.random() * (b.y1 - b.y0) }
@@ -293,8 +326,11 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
       {mode === 'cross' && (
         <g>
           <rect x="40" y={150 - tubeH / 2} width="640" height={tubeH} rx="18" fill="rgba(118,185,0,0.05)" stroke="rgba(118,185,0,0.3)" strokeWidth="1.4" />
+          <rect ref={slabRef} x="470" y={150 - tubeH / 2} width="0" height={tubeH} fill="rgba(255,184,107,0.10)" stroke="rgba(255,184,107,0.5)" strokeWidth="1" strokeDasharray="3 3" />
           <line x1="470" y1="66" x2="470" y2="234" strokeDasharray="4 5" stroke="#A3E635" strokeWidth="1.6" />
           <text x="480" y="72" className="circuit-label small">plane A = {fmt(params.areaMm2)} mm²</text>
+          <text x="480" y="250" className="circuit-label tiny">shaded slab = |v_d|·Δt·A — every shaded e⁻ crosses in Δt</text>
+          <text ref={sweptTextRef} x="480" y="266" className="circuit-label tiny">last Δt: — e⁻</text>
           <text x="60" y="44" className="circuit-label">I = {fmt(sim.current)} A</text>
           <text x="60" y="62" className="circuit-label tiny">{dir < 0 ? 'e⁻ drift ← (opposite conventional I)' : 'conventional I →'}</text>
           <text ref={countRef} x="60" y="272" className="circuit-label small">0 e⁻ past the marked plane</text>
@@ -401,6 +437,12 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
           ) : (
             <>
               <MicroStage mode={stageView} sim={sim} params={params} flowMode={flowMode} paused={paused || reduceMotion} />
+              {stageView === 'cross' && (
+                <div className="circuit-derivation">
+                  <MathDisplay latex={`I\\,\\Delta t=\\overbrace{ne}^{\\text{charge density}}\\times\\overbrace{|v_d|\\Delta t\\,A}^{\\text{volume swept}}\\quad\\Rightarrow\\quad I=ne|v_d|A`} displayMode />
+                  <MathDisplay latex={`I=(${sim.material.carrierDensity.toExponential(1)})(1.6\\times10^{-19})(${sim.driftV.toExponential(1)})(${sim.area.toExponential(1)})=${fmt(sim.current)}\\ \\mathrm{A}`} displayMode />
+                </div>
+              )}
               <p className="circuit-honest-note">{MICRO_CAPTIONS[stageView]}</p>
             </>
           )}
