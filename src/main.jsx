@@ -20,6 +20,7 @@ import './tutor-formatting.css'
 import './chip-lab.css'
 import './universal-search.css'
 import './admin.css'
+import './circuit-lab.css'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

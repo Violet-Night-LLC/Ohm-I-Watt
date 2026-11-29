@@ -1,0 +1,108 @@
+/* Circuit Lab — live electron-flow visual over the neon theme */
+
+.circuit-lab-page .circuit-intro .applied-intro-symbol { color: #76B900; }
+
+.circuit-lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.circuit-math-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.circuit-stage-card {
+  padding: 18px;
+  border: 1px solid #333;
+  border-radius: 12px;
+  background: #141414;
+}
+.circuit-svg { display: block; width: 100%; height: auto; }
+.circuit-part { stroke: #8AE600; }
+.circuit-label { fill: #8AE600; font: 600 13px var(--mono); }
+.circuit-label.small { fill: #9fb78a; font-size: 9.5px; font-weight: 500; }
+.circuit-label.tiny { fill: #66795a; font-size: 7.5px; }
+.circuit-label.in-box { fill: #E8E8EA; font-size: 10px; }
+.circuit-inset { fill: #0e1609; stroke: #4f7a20; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.circuit-carrier { fill: #4f7a20; }
+.circuit-electron {
+  fill: #A3E635;
+  stroke: #0b0b0b;
+  stroke-width: .8;
+  filter: drop-shadow(0 0 4px rgba(163, 230, 53, .9));
+}
+.circuit-hole {
+  fill: none;
+  stroke: #8AE600;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 4px rgba(138, 230, 0, .8));
+}
+.circuit-arrow { pointer-events: none; }
+
+.circuit-sliders { display: grid; gap: 13px; margin-top: 4px; }
+.circuit-sliders select {
+  padding: 8px 10px;
+  border: 1px solid #333;
+  border-radius: 7px;
+  background: #101010;
+  color: #8AE600;
+  font: 500 10.5px var(--mono);
+  width: 100%;
+}
+.circuit-side-stack { display: grid; gap: 14px; }
+
+.circuit-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.circuit-preset {
+  padding: 6px 11px;
+  border: 1px solid #333;
+  border-radius: 999px;
+  background: #101010;
+  color: #9fb78a;
+  font: 500 10px var(--mono);
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.circuit-preset:hover { border-color: #76B900; color: #8AE600; }
+.circuit-honest-note {
+  margin: 10px 2px 0;
+  font-size: 9.5px;
+  color: #66795a;
+  font-style: italic;
+}
+
+.circuit-math-card .circuit-equations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+.circuit-equation { font-size: 13px; color: #E8E8EA; overflow-x: auto; }
+
+.circuit-watch {
+  margin: 4px 0 14px;
+  padding: 0 0 0 16px;
+  display: grid;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #C0C1C7;
+}
+.circuit-watch strong { color: #8AE600; }
+.circuit-watch + .button { margin-right: 8px; margin-bottom: 8px; }
+
+@media (max-width: 980px) {
+  .circuit-lab-grid,
+  .circuit-math-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .circuit-math-card .circuit-equations { grid-template-columns: 1fr; }
+}
