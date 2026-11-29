@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CIRCUIT_RANGES, DEFAULT_CIRCUIT, E_CHARGE, MATERIALS, formatSI, simulateCircuit } from '../src/circuitModel.js'
+import { CIRCUIT_RANGES, DEFAULT_CIRCUIT, E_CHARGE, MATERIALS, WORD_TARGETS, formatSI, simulateCircuit, wordProblem } from '../src/circuitModel.js'
 
 test('wire resistance follows R = ρL/A', () => {
   const sim = simulateCircuit({ ...DEFAULT_CIRCUIT, materialId: 'copper', length: 4, areaMm2: 2 })
@@ -75,4 +75,25 @@ test('all materials have positive resistivity and carrier density', () => {
     assert.ok(material.resistivity > 0)
     assert.ok(material.carrierDensity > 0)
   }
+})
+
+test('wordProblem returns a build for every target', () => {
+  const sim = simulateCircuit(DEFAULT_CIRCUIT)
+  for (const key of WORD_TARGETS) {
+    const word = wordProblem(key, DEFAULT_CIRCUIT, sim)
+    assert.ok(word.title.length > 0, `${key} missing title`)
+    assert.ok(word.question.length > 0, `${key} missing question`)
+    assert.ok(word.hint.length > 0, `${key} missing hint`)
+    assert.ok(word.answerLatex.includes('='), `${key} missing worked answer`)
+  }
+})
+
+test('wordProblem numbers track the circuit config', () => {
+  const params = { ...DEFAULT_CIRCUIT, emf: 12, loadR: 40, internalR: 2, materialId: 'nichrome' }
+  const sim = simulateCircuit(params)
+  const word = wordProblem('current', params, sim)
+  assert.ok(word.question.includes('12'), 'question should quote the emf')
+  assert.ok(wordProblem('wireR', params, sim).question.includes('nichrome'), 'wire problem should name the material')
+  const fallback = wordProblem('nonsense', params, sim)
+  assert.equal(fallback.title, wordProblem('current', params, sim).title, 'unknown target should fall back to current')
 })

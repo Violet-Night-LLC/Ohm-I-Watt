@@ -57,6 +57,66 @@ export function simulateCircuit(params) {
   }
 }
 
+function nf(value, digits = 3) {
+  if (!Number.isFinite(value)) return '—'
+  const abs = Math.abs(value)
+  if (abs !== 0 && (abs >= 1000 || abs < 0.01)) return value.toExponential(2)
+  return String(Number(value.toPrecision(digits)))
+}
+
+function sciLatex(value, digits = 2) {
+  if (!Number.isFinite(value) || value === 0) return '0'
+  const [mantissa, exponent] = value.toExponential(digits).split('e')
+  return `${Number(mantissa)}\\times 10^{${Number(exponent)}}`
+}
+
+export const WORD_TARGETS = ['wireR', 'current', 'terminalV', 'driftV', 'powerLoad', 'electronsPerSec']
+
+// Builds a story problem (and its live answer) from the current circuit config.
+export function wordProblem(target, params, sim) {
+  const material = sim.material.name.toLowerCase()
+  const I = nf(sim.current)
+  const builds = {
+    wireR: {
+      title: 'Find the wire resistance',
+      question: `A ${nf(params.length)} m run of ${material} wire has a cross-sectional area of ${nf(params.areaMm2)} mm². What is the resistance of this piece of wire?`,
+      hint: `Use R = ρL/A with ρ = ${sim.material.resistivity.toExponential(1)} Ω·m — and convert mm² to m² first.`,
+      answerLatex: `R=\\frac{\\rho L}{A}=\\frac{${sim.material.resistivity.toExponential(1)}\\times ${nf(params.length)}}{${sciLatex(sim.area)}}\\approx ${nf(sim.wireR)}\\ \\Omega`,
+    },
+    current: {
+      title: 'Find the current',
+      question: `A ${nf(params.emf)} V battery of internal resistance ${nf(params.internalR)} Ω drives a ${nf(params.loadR)} Ω load through wire of resistance ${nf(sim.wireR)} Ω. What steady current flows in the circuit?`,
+      hint: 'Add every resistance in series — wire, load, and internal — then apply I = ε/R_total.',
+      answerLatex: `I=\\frac{\\varepsilon}{R_{wire}+R+r}=\\frac{${nf(params.emf)}}{${nf(sim.totalR)}}\\approx ${nf(sim.current)}\\ \\mathrm{A}`,
+    },
+    terminalV: {
+      title: 'Find the terminal voltage',
+      question: `The same ${nf(params.emf)} V battery has internal resistance ${nf(params.internalR)} Ω and delivers ${I} A. What voltage appears across its terminals?`,
+      hint: 'Terminal voltage sags below emf by the drop across internal resistance: V = ε − Ir.',
+      answerLatex: `V_t=\\varepsilon-Ir=${nf(params.emf)}-${nf(sim.current)}\\times ${nf(params.internalR)}\\approx ${nf(sim.terminalV)}\\ \\mathrm{V}`,
+    },
+    driftV: {
+      title: 'Find the drift velocity',
+      question: `The ${material} wire carries ${I} A and has ${sim.material.carrierDensity.toExponential(1)} free electrons per cubic metre, with cross-section ${nf(params.areaMm2)} mm². What is the electron drift velocity?`,
+      hint: 'Use I = nAev_d — the slow answer surprises most people.',
+      answerLatex: `v_d=\\frac{I}{nAe}\\approx ${sciLatex(sim.driftV)}\\ \\mathrm{m/s}`,
+    },
+    powerLoad: {
+      title: 'Find the power in the load',
+      question: `A current of ${I} A flows through the ${nf(params.loadR)} Ω load resistor. How much power is dissipated in the load?`,
+      hint: 'P = I²R is the cleanest form once the current is known.',
+      answerLatex: `P=I^{2}R=\\left(${nf(sim.current)}\\right)^{2}\\times ${nf(params.loadR)}\\approx ${nf(sim.powerLoad)}\\ \\mathrm{W}`,
+    },
+    electronsPerSec: {
+      title: 'Find the electron rate',
+      question: `The circuit carries ${I} A. How many electrons pass a given cross-section of the wire each second?`,
+      hint: 'Current is charge per second: divide by the elementary charge e.',
+      answerLatex: `\\frac{N_e}{t}=\\frac{I}{e}\\approx ${sciLatex(sim.electronsPerSec)}\\ \\mathrm{s^{-1}}`,
+    },
+  }
+  return builds[WORD_TARGETS.includes(target) ? target : 'current']
+}
+
 export function formatSI(value, unit, sig = 3) {
   if (!Number.isFinite(value)) return `— ${unit}`
   if (value === 0) return `0 ${unit}`

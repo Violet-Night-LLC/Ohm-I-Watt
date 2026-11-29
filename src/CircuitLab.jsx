@@ -5,6 +5,7 @@ import {
   DEFAULT_CIRCUIT,
   MATERIALS,
   simulateCircuit,
+  wordProblem,
 } from './circuitModel.js'
 
 // Rounded-rect loop in viewBox coords: battery on the left edge, load on the top edge.
@@ -148,19 +149,22 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
   const [params, setParams] = useState(DEFAULT_CIRCUIT)
   const [flowMode, setFlowMode] = useState('electron')
   const [paused, setPaused] = useState(false)
+  const [wordTarget, setWordTarget] = useState('current')
+  const [revealAnswer, setRevealAnswer] = useState(false)
   const sim = useMemo(() => simulateCircuit(params), [params])
+  const word = useMemo(() => wordProblem(wordTarget, params, sim), [wordTarget, params, sim])
 
   const set = (key) => (event) => setParams((current) => ({ ...current, [key]: Number(event.target.value) }))
   const electronCount = Math.min(48, Math.max(4, Math.round(6 + sim.current * 5)))
   const context = `Circuit simulation: ε = ${params.emf} V, r = ${params.internalR} Ω, load R = ${params.loadR} Ω, ${params.length} m of ${sim.material.name} wire with A = ${params.areaMm2} mm². Results: wire R = ${fmt(sim.wireR)} Ω, I = ${fmt(sim.current)} A, terminal V = ${fmt(sim.terminalV)} V, drift velocity = ${fmt(sim.driftV)} m/s, load power = ${fmt(sim.powerLoad)} W.`
 
   const equations = [
-    `R_{wire}=\\rho\\frac{L}{A}=\\frac{${sim.material.resistivity.toExponential(1)}\\times ${params.length}}{${sim.area.toExponential(1)}}=${fmt(sim.wireR)}\\,\\Omega`,
-    `I=\\frac{\\varepsilon}{R_{wire}+R+r}=\\frac{${params.emf}}{${fmt(sim.totalR)}}=${fmt(sim.current)}\\,\\mathrm{A}`,
-    `V_t=\\varepsilon-Ir=${params.emf}-${fmt(sim.current)}\\times ${params.internalR}=${fmt(sim.terminalV)}\\,\\mathrm{V}`,
-    `v_d=\\frac{I}{nAe}=${fmt(sim.driftV)}\\,\\mathrm{m\\,s^{-1}}`,
-    `P=I^2R=\\left(${fmt(sim.current)}\\right)^2\\times ${params.loadR}=${fmt(sim.powerLoad)}\\,\\mathrm{W}`,
-    `\\frac{N_e}{t}=\\frac{I}{e}=${sim.electronsPerSec.toExponential(2)}\\ \\mathrm{s^{-1}}`,
+    { key: 'wireR', latex: `R_{wire}=\\rho\\frac{L}{A}=\\frac{${sim.material.resistivity.toExponential(1)}\\times ${params.length}}{${sim.area.toExponential(1)}}=${fmt(sim.wireR)}\\,\\Omega` },
+    { key: 'current', latex: `I=\\frac{\\varepsilon}{R_{wire}+R+r}=\\frac{${params.emf}}{${fmt(sim.totalR)}}=${fmt(sim.current)}\\,\\mathrm{A}` },
+    { key: 'terminalV', latex: `V_t=\\varepsilon-Ir=${params.emf}-${fmt(sim.current)}\\times ${params.internalR}=${fmt(sim.terminalV)}\\,\\mathrm{V}` },
+    { key: 'driftV', latex: `v_d=\\frac{I}{nAe}=${fmt(sim.driftV)}\\,\\mathrm{m\\,s^{-1}}` },
+    { key: 'powerLoad', latex: `P=I^2R=\\left(${fmt(sim.current)}\\right)^2\\times ${params.loadR}=${fmt(sim.powerLoad)}\\,\\mathrm{W}` },
+    { key: 'electronsPerSec', latex: `\\frac{N_e}{t}=\\frac{I}{e}=${sim.electronsPerSec.toExponential(2)}\\ \\mathrm{s^{-1}}` },
   ]
 
   return (
@@ -169,6 +173,7 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
       <section className="applied-intro circuit-intro"><span className="applied-intro-symbol">⚡</span><div><p className="eyebrow">WHY THIS LIVES HERE</p><h2>Every quiz variable is a slider.</h2><p>Drift velocity, resistivity, internal resistance, and the heating effect — the exact quantities NCERT questions ask about — are live here. Change one and watch the rest respond.</p></div><span className="applied-intro-decoration" aria-hidden="true">I = nAev_d</span></section>
 
       <div className="circuit-lab-grid">
+        <div className="circuit-left-stack">
         <section className="circuit-stage-card">
           <div className="chip-panel-heading"><div><p className="eyebrow">LIVE CIRCUIT</p><h2>{flowMode === 'electron' ? 'Electron drift' : 'Conventional current'}</h2></div>
             <div className="chip-mode-toggle" role="tablist" aria-label="Flow convention">
@@ -183,6 +188,20 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
           </div>
           <p className="circuit-honest-note">Real drift velocity here is {fmt(sim.driftV * 1000)} mm/s — the animation exaggerates roughly forty-thousandfold so you can see it.</p>
         </section>
+
+        <section className="chip-spec-card circuit-word-card">
+          <div className="chip-panel-heading"><div><p className="eyebrow">WORD PROBLEM</p><h2>{word.title}</h2></div>
+            <span className="level-chip">from this circuit</span>
+          </div>
+          <p className="circuit-word-question">{word.question}</p>
+          <p className="circuit-word-hint">{word.hint}</p>
+          <div className="circuit-word-actions">
+            <button className="button button-subtle" onClick={() => setRevealAnswer((r) => !r)}>{revealAnswer ? 'Hide answer' : 'Show answer'}</button>
+            <span className="circuit-word-hint">Tip: click a formula below to change what this problem asks.</span>
+          </div>
+          {revealAnswer && <div className="circuit-word-answer"><MathDisplay latex={word.answerLatex} displayMode /></div>}
+        </section>
+        </div>
 
         <aside className="circuit-side-stack">
           <section className="chip-spec-card">
@@ -217,8 +236,13 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
       <div className="circuit-math-grid">
         <section className="chip-spec-card circuit-math-card">
           <p className="eyebrow">THE MATH, LIVE</p>
+          <p className="circuit-equation-note">Click a formula to retarget the word problem above.</p>
           <div className="circuit-equations">
-            {equations.map((latex) => <MathDisplay key={latex} className="circuit-equation" latex={latex} displayMode />)}
+            {equations.map((eq) => (
+              <button key={eq.key} type="button" className={`circuit-equation${wordTarget === eq.key ? ' active' : ''}`} onClick={() => { setWordTarget(eq.key); setRevealAnswer(false) }}>
+                <MathDisplay latex={eq.latex} displayMode />
+              </button>
+            ))}
           </div>
         </section>
         <section className="chip-spec-card">

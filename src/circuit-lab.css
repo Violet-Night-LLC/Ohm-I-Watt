@@ -85,7 +85,40 @@
   gap: 4px 18px;
   margin-top: 6px;
 }
-.circuit-equation { font-size: 13px; color: #E8E8EA; overflow-x: auto; }
+.circuit-left-stack { display: grid; gap: 14px; align-content: start; }
+
+.circuit-word-card h2 { font-size: 17px; }
+.circuit-word-question { font-size: 13.5px; line-height: 1.65; color: #E8E8EA; margin: 10px 0 0; }
+.circuit-word-hint { font-size: 11px; color: #66795a; font-style: italic; margin: 8px 0 0; }
+.circuit-word-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.circuit-word-actions .circuit-word-hint { margin: 0; }
+.circuit-word-answer {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(138, 230, 0, 0.28);
+  border-radius: 10px;
+  background: rgba(138, 230, 0, 0.05);
+  font-size: 13px;
+  overflow-x: auto;
+}
+
+.circuit-equation-note { font-size: 10.5px; color: #66795a; font-style: italic; margin: 2px 0 0; }
+.circuit-equation {
+  font-size: 13px;
+  color: #E8E8EA;
+  overflow-x: auto;
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.circuit-equation:hover { border-color: rgba(138, 230, 0, 0.25); background: rgba(138, 230, 0, 0.04); }
+.circuit-equation.active { border-color: #8AE600; background: rgba(138, 230, 0, 0.08); }
 
 .circuit-watch {
   margin: 4px 0 14px;

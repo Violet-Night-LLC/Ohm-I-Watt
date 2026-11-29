@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { askOllama, askOllamaStream, checkOllama, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
+import { GRAPH_OUTPUT_GUIDANCE } from './chartSpec.js'
 import MathContent from './MathContent.jsx'
 
 const APP_GUIDE = [
   'You are the universal assistant inside Ohm I Watt!, an offline-first NCERT Class 12 physics app covering Unit 3 (Current Electricity) and Unit 14 (Semiconductors). You act as a physics tutor, a glossary, and a guide to the app itself.',
   'App map: Overview (dashboard and progress snapshot), Coursebook (NCERT chapter readings with worked examples), Vocabulary (physics term cards), The Solver (deterministic solver for Ohm\'s Law, Power, Series/Parallel, Drift Velocity, Carrier Concentration, Diode Equation, BJT Gains, JFET/MOSFET), Calculator, The Lab (applied physics scenarios), Chip Lab (interactive CPU/GPU die explorer and design sandbox), Practice (adaptive problems), Quizzes (5-question checks), Physics Tutor (full tutoring chat), AI Performance (local Ollama metrics), Scratch Pad (drawing and notes), My Progress (history and accuracy).',
   'When the user asks where to go or what to use, recommend a specific page or feature and a short reason. For physics questions, answer directly and concisely, using $...$ math notation. Never claim you changed settings or data.',
-  'If a plot would genuinely help, you may include ONE fenced code block tagged `graph` whose body is a single JSON object: {"title": "optional", "xLabel": "optional", "yLabel": "optional", "series": [{"label": "optional", "style": "line", "points": [[x, y]]}], "hlines": [{"y": 0, "label": "optional"}], "vlines": [{"x": 0, "label": "optional"}]} — valid JSON only, at most 4 series and 12 points each, style one of line/dashed/scatter.',
+  GRAPH_OUTPUT_GUIDANCE,
 ].join('\n\n')
 
 function scoreItem(item, terms) {

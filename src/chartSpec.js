@@ -9,6 +9,8 @@
 //   vlines?: [{ x: number, label?: string }]
 // }
 
+export const GRAPH_OUTPUT_GUIDANCE = 'When a plot would genuinely help the explanation (for example resistance vs temperature, I-V characteristics, waveforms, or field profiles), you may include ONE fenced code block with the language tag `graph` whose body is a single JSON object of this shape: {"title": "optional", "xLabel": "optional", "yLabel": "optional", "series": [{"label": "optional", "style": "line", "points": [[x, y], [x, y]]}], "hlines": [{"y": number, "label": "optional"}], "vlines": [{"x": number, "label": "optional"}]}. The block must contain valid JSON only — no comments or trailing commas — with at most 4 series and 12 points per series; style is one of line, dashed, or scatter. Do not emit a graph for every answer; use it only where a visual curve carries real meaning.'
+
 const MAX_SERIES = 6
 const MAX_POINTS = 400
 const MAX_LABEL = 60
