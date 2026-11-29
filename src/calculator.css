@@ -31,7 +31,7 @@
 .calculator-key-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}
 .calculator-key-grid.scientific-keys{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:10px;padding-bottom:8px;border-bottom:1px solid #333}
 .calculator-key{min-width:0;min-height:42px;border:1px solid #444;border-radius:7px;background:#2D2D2D;color:#FFF;font:500 13px var(--mono);cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
-.calculator-key:hover{transform:translateY(-1px);border-color:#76B900;background:#0D2B1A}
+.calculator-key:hover{position:relative;z-index:1;transform:translateY(-1px) scale(1.15);border-color:#76B900;background:#0D2B1A}
 .calculator-key.action{background:#2D2D2D;color:#888;font-size:10px}
 .calculator-key.operator{background:#0D2B1A;color:#A3E635}
 .calculator-key.function{background:#0D1A0D;color:#8AE600;font-size:10px}
