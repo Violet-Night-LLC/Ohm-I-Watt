@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 112" role="img" aria-labelledby="title description">
   <title id="title">Ohm I Watt!</title>
-  <desc id="description">The Ohm I Watt! wordmark in Nvidia green and black.</desc>
+  <desc id="description">The Ohm I Watt! wordmark in Nvidia green and black — Ohm (Ω, resistance), I (electric current), Watt (power).</desc>
   <rect width="600" height="112" rx="22" fill="#000000"/>
   <rect x="16" y="16" width="80" height="80" rx="24" fill="#0d0d0d" stroke="#76B900" stroke-width="2"/>
   <text x="32" y="76" fill="#76B900" font-family="Atkinson Hyperlegible Next, Arial, sans-serif" font-size="58" font-weight="700">Ω</text>

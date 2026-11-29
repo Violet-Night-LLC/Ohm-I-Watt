@@ -5,7 +5,8 @@
 <h1 align="center">Physics you can make sense of.</h1>
 
 <p align="center">
-  <strong>Ohm I Watt!</strong> is an offline-first physics learning workspace for NCERT Class 12 — Unit 3 (Current Electricity) and Unit 14 (Semiconductor Electronics) — built for reading, reasoning, calculating, and practicing.
+  <strong>Ohm I Watt!</strong> is an offline-first physics learning workspace for NCERT Class 12 — Unit 3 (Current Electricity) and Unit 14 (Semiconductor Electronics) — built for reading, reasoning, calculating, and practicing.<br />
+  <sub>Ohm (Ω, resistance) · I (electric current) · Watt (power)</sub>
 </p>
 
 <p align="center">
