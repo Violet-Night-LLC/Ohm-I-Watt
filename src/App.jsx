@@ -530,7 +530,7 @@ function App() {
     <div className="app-shell">
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
         <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('overview') }} aria-label="Ohm I Watt! home">
-          <span className="brand-mark">Ω<span>!</span></span><span className="brand-name">ohm i <span className="brand-notation">watt!</span></span>
+          <span className="brand-mark">Ω<span>!</span></span><span className="brand-name">Ohm I <span className="brand-notation">Watt!</span></span>
         </a>
         <div className="sidebar-label">LEARN</div>
         <nav className="main-nav" aria-label="Main navigation">

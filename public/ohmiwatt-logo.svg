@@ -6,7 +6,7 @@
   <text x="32" y="76" fill="#76B900" font-family="Atkinson Hyperlegible Next, Arial, sans-serif" font-size="58" font-weight="700">Ω</text>
   <text x="76" y="76" fill="#76B900" font-family="Atkinson Hyperlegible Next, Arial, sans-serif" font-size="50" font-weight="700">!</text>
   <text x="119" y="73" fill="#f0f0f2" font-family="Atkinson Hyperlegible Next, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-1.4">
-    ohm i <tspan dx="2" fill="#76B900" font-weight="600">watt!</tspan>
+    Ohm I <tspan dx="2" fill="#76B900" font-weight="600">Watt!</tspan>
   </text>
   <path d="M122 87h42" stroke="#76B900" stroke-width="2" stroke-linecap="round" opacity=".8"/>
 </svg>
