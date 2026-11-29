@@ -150,6 +150,7 @@ const MICRO_MODES = [
   { id: 'geometry', label: 'Geometry' },
   { id: 'atomic', label: 'Atomic scale' },
 ]
+const STAGE_TABS = [{ id: 'circuit', label: 'Circuit' }, ...MICRO_MODES]
 const MICRO_CAPTIONS = {
   cross: 'Current is charge per second through one marked plane — the counter is slowed for viewing; the real rate is shown below it.',
   geometry: 'R = ρL/A: drag the length and area sliders and watch the wire — and its resistance — reshape.',
@@ -162,7 +163,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
   const flashRef = useRef(null)
   const countRef = useRef(null)
   const particlesRef = useRef([])
-  const flashesRef = useRef([])
+  const flashLivesRef = useRef([])
   const countNRef = useRef(0)
 
   const dir = mode === 'atomic' || flowMode === 'electron' ? -1 : 1
@@ -177,23 +178,21 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
     : mode === 'geometry'
       ? Math.min(30, Math.max(5, Math.round(5 + params.areaMm2 * 3)))
       : Math.min(26, Math.max(6, Math.round(7 + (sim.material.carrierDensity / 8.5e28) * 12)))
+  const bounds = mode === 'cross'
+    ? { x0: 60, x1: 660, y0: 150 - tubeH / 2 + 10, y1: 150 + tubeH / 2 - 10 }
+    : mode === 'geometry'
+      ? { x0: wireX + 8, x1: wireX + wireW - 8, y0: 150 - wireH / 2 + 6, y1: 150 + wireH / 2 - 6 }
+      : { x0: 70, x1: 650, y0: 100, y1: 220 }
 
   const stateRef = useRef({})
-  stateRef.current = { dir, speed, paused, collRate, wireX, wireW, wireH, tubeH, mode }
+  stateRef.current = { dir, speed, paused, collRate, bounds, mode }
 
   useEffect(() => {
     let raf = 0
     let last = performance.now()
     countNRef.current = 0
     particlesRef.current = []
-    flashesRef.current = []
-    const boundsFor = (s) => (
-      s.mode === 'cross'
-        ? { x0: 60, x1: 660, y0: 150 - s.tubeH / 2 + 10, y1: 150 + s.tubeH / 2 - 10 }
-        : s.mode === 'geometry'
-          ? { x0: s.wireX + 8, x1: s.wireX + s.wireW - 8, y0: 150 - s.wireH / 2 + 6, y1: 150 + s.wireH / 2 - 6 }
-          : { x0: 70, x1: 650, y0: 100, y1: 220 }
-    )
+    flashLivesRef.current = []
     const tick = (now) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
@@ -201,7 +200,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
       const layer = layerRef.current
       if (layer && !s.paused) {
         const kids = layer.children
-        const b = boundsFor(s)
+        const b = s.bounds
         if (particlesRef.current.length !== kids.length) {
           particlesRef.current = Array.from({ length: kids.length }, () => ({
             x: b.x0 + Math.random() * (b.x1 - b.x0),
@@ -222,9 +221,13 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
               p.vxJit = (Math.random() - 0.5) * 140
               const flashes = flashRef.current?.children
               if (flashes && flashes.length) {
-                const slot = flashesRef.current.findIndex((f) => f.life <= 0)
-                const idx = slot === -1 ? i % flashes.length : slot
-                flashesRef.current[idx] = { el: flashes[idx], life: 0.45 }
+                if (flashLivesRef.current.length !== flashes.length) {
+                  flashLivesRef.current = new Array(flashes.length).fill(0)
+                }
+                const lives = flashLivesRef.current
+                let idx = lives.findIndex((life) => life <= 0)
+                if (idx === -1) idx = i % flashes.length
+                lives[idx] = 0.45
                 flashes[idx].setAttribute('cx', p.x.toFixed(1))
                 flashes[idx].setAttribute('cy', p.y.toFixed(1))
               }
@@ -253,7 +256,6 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
           countRef.current.textContent = `${countNRef.current} e⁻ past the marked plane`
         }
       }
-      // ion jitter runs even in atomic view only
       const ions = ionRef.current?.children
       if (ions && ions.length && s.mode === 'atomic' && !s.paused) {
         for (let i = 0; i < ions.length; i += 1) {
@@ -262,12 +264,13 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
           ions[i].setAttribute('transform', `translate(${dx},${dy})`)
         }
       }
-      // decay collision flashes
-      if (flashesRef.current.length && flashRef.current) {
-        for (const f of flashesRef.current) {
-          if (f.life > 0) {
-            f.life -= dt
-            f.el.setAttribute('opacity', Math.max(0, f.life / 0.45).toFixed(2))
+      const flashes = flashRef.current?.children
+      if (flashes && flashLivesRef.current.length) {
+        for (let j = 0; j < flashes.length; j += 1) {
+          const life = flashLivesRef.current[j] || 0
+          if (life > 0) {
+            flashLivesRef.current[j] = life - dt
+            flashes[j].setAttribute('opacity', Math.max(0, (life - dt) / 0.45).toFixed(2))
           }
         }
       }
@@ -329,7 +332,11 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
         </g>
       )}
       <g ref={layerRef} aria-hidden="true">
-        {Array.from({ length: dotCount }, (_, i) => <circle key={`${mode}-${i}`} r={mode === 'atomic' ? 2.6 : 3.2} className={carrierClass} />)}
+        {Array.from({ length: dotCount }, (_, i) => (
+          <circle key={`${mode}-${i}`} r={mode === 'atomic' ? 2.6 : 3.2} className={carrierClass}
+            cx={bounds.x0 + ((i * 97.3) % (bounds.x1 - bounds.x0))}
+            cy={bounds.y0 + ((i * 53.7) % (bounds.y1 - bounds.y0))} />
+        ))}
       </g>
       <g ref={flashRef} aria-hidden="true">
         {mode === 'atomic' && Array.from({ length: 8 }, (_, i) => <circle key={i} r="8" className="micro-flash" opacity="0" />)}
@@ -344,7 +351,7 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
   const [paused, setPaused] = useState(false)
   const [wordTarget, setWordTarget] = useState('current')
   const [revealAnswer, setRevealAnswer] = useState(false)
-  const [microMode, setMicroMode] = useState('cross')
+  const [stageView, setStageView] = useState('circuit')
   const sim = useMemo(() => simulateCircuit(params), [params])
   const word = useMemo(() => wordProblem(wordTarget, params, sim), [wordTarget, params, sim])
 
@@ -369,18 +376,34 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
       <div className="circuit-lab-grid">
         <div className="circuit-left-stack">
         <section className="circuit-stage-card">
-          <div className="chip-panel-heading"><div><p className="eyebrow">LIVE CIRCUIT</p><h2>{flowMode === 'electron' ? 'Electron drift' : 'Conventional current'}</h2></div>
+          <div className="chip-panel-heading"><div><p className="eyebrow">ANIMATED PHYSICS</p><h2>{stageView === 'circuit' ? (flowMode === 'electron' ? 'Electron drift' : 'Conventional current') : stageView === 'cross' ? 'Counting the charge' : stageView === 'geometry' ? 'Shape makes resistance' : 'Scattering off the lattice'}</h2></div>
             <div className="chip-mode-toggle" role="tablist" aria-label="Flow convention">
-              <button role="tab" aria-selected={flowMode === 'electron'} className={`chip-mode ${flowMode === 'electron' ? 'active' : ''}`} onClick={() => setFlowMode('electron')}>e⁻ flow</button>
-              <button role="tab" aria-selected={flowMode === 'conventional'} className={`chip-mode ${flowMode === 'conventional' ? 'active' : ''}`} onClick={() => setFlowMode('conventional')}>I flow</button>
+              {stageView !== 'atomic' && (
+                <>
+                  <button role="tab" aria-selected={flowMode === 'electron'} className={`chip-mode ${flowMode === 'electron' ? 'active' : ''}`} onClick={() => setFlowMode('electron')}>e⁻ flow</button>
+                  <button role="tab" aria-selected={flowMode === 'conventional'} className={`chip-mode ${flowMode === 'conventional' ? 'active' : ''}`} onClick={() => setFlowMode('conventional')}>I flow</button>
+                </>
+              )}
               <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
             </div>
           </div>
-          <CircuitStage sim={sim} params={params} flowMode={flowMode} electronCount={electronCount} paused={paused || reduceMotion} />
-          <div className="circuit-presets">
-            {PRESETS.map((preset) => <button key={preset.id} className="circuit-preset" onClick={() => setParams((current) => ({ ...current, ...preset.values }))}>{preset.label}</button>)}
+          <div className="chip-mode-toggle circuit-view-tabs" role="tablist" aria-label="Animation view">
+            {STAGE_TABS.map((tab) => <button key={tab.id} role="tab" aria-selected={stageView === tab.id} className={`chip-mode ${stageView === tab.id ? 'active' : ''}`} onClick={() => setStageView(tab.id)}>{tab.label}</button>)}
           </div>
-          <p className="circuit-honest-note">Real drift velocity here is {fmt(sim.driftV * 1000)} mm/s — the animation exaggerates roughly forty-thousandfold so you can see it.</p>
+          {stageView === 'circuit' ? (
+            <>
+              <CircuitStage sim={sim} params={params} flowMode={flowMode} electronCount={electronCount} paused={paused || reduceMotion} />
+              <div className="circuit-presets">
+                {PRESETS.map((preset) => <button key={preset.id} className="circuit-preset" onClick={() => setParams((current) => ({ ...current, ...preset.values }))}>{preset.label}</button>)}
+              </div>
+              <p className="circuit-honest-note">Real drift velocity here is {fmt(sim.driftV * 1000)} mm/s — the animation exaggerates roughly forty-thousandfold so you can see it.</p>
+            </>
+          ) : (
+            <>
+              <MicroStage mode={stageView} sim={sim} params={params} flowMode={flowMode} paused={paused || reduceMotion} />
+              <p className="circuit-honest-note">{MICRO_CAPTIONS[stageView]}</p>
+            </>
+          )}
         </section>
 
         <section className="chip-spec-card circuit-word-card">
@@ -452,16 +475,6 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
         </section>
       </div>
 
-      <section className="chip-spec-card circuit-micro-card">
-        <div className="chip-panel-heading"><div><p className="eyebrow">UP CLOSE · INSIDE THE WIRE</p><h2>{microMode === 'cross' ? 'Counting the charge' : microMode === 'geometry' ? 'Shape makes resistance' : 'Scattering off the lattice'}</h2></div>
-          <div className="chip-mode-toggle" role="tablist" aria-label="Microscope view">
-            {MICRO_MODES.map((m) => <button key={m.id} role="tab" aria-selected={microMode === m.id} className={`chip-mode ${microMode === m.id ? 'active' : ''}`} onClick={() => setMicroMode(m.id)}>{m.label}</button>)}
-            <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
-          </div>
-        </div>
-        <MicroStage mode={microMode} sim={sim} params={params} flowMode={flowMode} paused={paused || reduceMotion} />
-        <p className="circuit-word-hint">{MICRO_CAPTIONS[microMode]}</p>
-      </section>
     </div>
   )
 }
