@@ -1,0 +1,21 @@
+/* Model-emitted graphs (`graph` fenced blocks) — neon on dark */
+
+.math-chart {
+  margin: 10px 0;
+  padding: 12px 14px 8px;
+  border: 1px solid #333;
+  border-radius: 10px;
+  background: #101410;
+}
+.math-chart-title {
+  margin: 0 0 6px;
+  font: 600 12px var(--mono);
+  color: #8AE600;
+}
+.math-chart svg { display: block; width: 100%; height: auto; }
+.math-chart-axis { stroke: #5a6b4a; stroke-width: 1.4; }
+.math-chart-grid { stroke: #222b1c; stroke-width: 1; }
+.math-chart-tick { fill: #8b957d; font: 500 10px var(--mono); }
+.math-chart-label { fill: #A3E635; font: 600 11px var(--mono); }
+.math-chart-ref { stroke: #7a8a6a; stroke-width: 1.1; stroke-dasharray: 4 4; }
+.math-chart-ref-label { fill: #a9b89a; font: italic 10px var(--mono); }

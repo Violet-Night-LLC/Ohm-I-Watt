@@ -16,6 +16,7 @@
 - The production service worker caches the app shell and same-origin assets for offline use.
 - Mathematical expressions use locally bundled KaTeX fonts and rendering; keep math content in TeX notation so exponents, fractions, and units typeset consistently offline.
 - The AI Agent playground streams local Ollama output from `/api/agent/stream` with a Stop inference button that aborts the stream and records partial metrics; its optional walkthrough is a concise learner-facing derivation, not private chain-of-thought. `MathContent` renders Markdown tables and fenced code blocks alongside equations.
+- Models can emit a `graph` fenced block containing a JSON chart spec (series/hlines/vlines); `src/chartSpec.js` validates it and `src/Chart.jsx` renders a dependency-free SVG. Invalid specs fall back to a normal code block. Both server prompts and the universal-search prompt describe the schema.
 - The Lab page's bench tools (voltage divider, LED series resistor with E12 rounding, `DividerLab`/`LedLab` in `src/App.jsx`) live in the pure helpers in `src/benchTools.js` and should remain independently testable.
 - Scratch pad is available as a standalone page and a reusable modal; both persist the same local drawing and notes data.
 - The AI Performance tab reads local Ollama runtime metrics from `/api/ollama/metrics`; inference records include prompt/output tokens, timings, and generation tokens per second.

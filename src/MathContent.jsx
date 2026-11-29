@@ -1,4 +1,6 @@
 import { MathDisplay } from './MathDisplay.jsx'
+import Chart from './Chart.jsx'
+import { normalizeChartSpec } from './chartSpec.js'
 import { parseInlineMarkdown, parseMathMarkdown } from './math-markdown.js'
 
 function renderInlineTokens(tokens, prefix) {
@@ -22,7 +24,13 @@ export default function MathContent({ content, className = '' }) {
       {blocks.map((block, index) => {
         if (block.type === 'math') return <MathDisplay key={index} className="tutor-block-math" latex={block.text} />
         if (block.type === 'heading') return <h3 key={index}>{renderInline(block.text, `heading-${index}`)}</h3>
-        if (block.type === 'code') return <div className="math-code-block" key={index}><span className="math-code-language">{block.language || 'Code'}</span><pre><code>{block.text}</code></pre></div>
+        if (block.type === 'code') {
+          if (/^(graph|chart|plot)$/i.test(block.language || '')) {
+            const spec = normalizeChartSpec(block.text)
+            if (spec) return <Chart key={index} spec={spec} />
+          }
+          return <div className="math-code-block" key={index}><span className="math-code-language">{block.language || 'Code'}</span><pre><code>{block.text}</code></pre></div>
+        }
         if (block.type === 'table') {
           return <div className="math-table-scroll" role="region" aria-label="Model output data table" tabIndex={0} key={index}><table className="math-output-table"><thead><tr>{block.headers.map((header, columnIndex) => <th scope="col" style={{ textAlign: block.alignments[columnIndex] }} key={columnIndex}>{renderInline(header, `table-${index}-head-${columnIndex}`)}</th>)}</tr></thead><tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{block.headers.map((_header, columnIndex) => <td style={{ textAlign: block.alignments[columnIndex] }} key={columnIndex}>{renderInline(row[columnIndex] || '', `table-${index}-${rowIndex}-${columnIndex}`)}</td>)}</tr>)}</tbody></table></div>
         }
