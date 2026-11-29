@@ -124,7 +124,7 @@ function CircuitStage({ sim, params, flowMode, electronCount, paused }) {
       <text x="360" y="258" textAnchor="middle" className="circuit-label tiny">A</text>
       <text x="360" y="288" textAnchor="middle" className="circuit-label small">I = {fmt(sim.current)} A</text>
       {/* wire dimension labels */}
-      <text x="300" y="322" textAnchor="middle" className="circuit-label small">wire: {params.material.name} · L = {fmt(params.length)} m · A = {fmt(params.areaMm2)} mm²</text>
+      <text x="300" y="322" textAnchor="middle" className="circuit-label small">wire: {sim.material.name} · L = {fmt(params.length)} m · A = {fmt(params.areaMm2)} mm²</text>
       {/* current direction arrow */}
       <g className="circuit-arrow">
         <path d={flowMode === 'electron' ? 'M330,110 l-14,-5 v10 Z' : 'M320,110 l14,-5 v10 Z'} fill="#8AE600" />
