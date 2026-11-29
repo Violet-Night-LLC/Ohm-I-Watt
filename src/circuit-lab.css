@@ -120,6 +120,11 @@
 .circuit-equation:hover { border-color: rgba(138, 230, 0, 0.25); background: rgba(138, 230, 0, 0.04); }
 .circuit-equation.active { border-color: #8AE600; background: rgba(138, 230, 0, 0.08); }
 
+.circuit-micro-card { margin-top: 14px; }
+.micro-svg { width: 100%; display: block; margin-top: 6px; }
+.circuit-ion { fill: #16240d; stroke: rgba(138, 230, 0, 0.4); stroke-width: 1.2; }
+.micro-flash { fill: none; stroke: #FFB86B; stroke-width: 1.6; pointer-events: none; }
+
 .circuit-watch {
   margin: 4px 0 14px;
   padding: 0 0 0 16px;

@@ -145,12 +145,206 @@ function CircuitStage({ sim, params, flowMode, electronCount, paused }) {
   )
 }
 
+const MICRO_MODES = [
+  { id: 'cross', label: 'Cross-section' },
+  { id: 'geometry', label: 'Geometry' },
+  { id: 'atomic', label: 'Atomic scale' },
+]
+const MICRO_CAPTIONS = {
+  cross: 'Current is charge per second through one marked plane — the counter is slowed for viewing; the real rate is shown below it.',
+  geometry: 'R = ρL/A: drag the length and area sliders and watch the wire — and its resistance — reshape.',
+  atomic: 'Drift is a biased random walk: electrons scatter off the ion cores. Higher ρ materials scatter far more often — that is the resistance you feel.',
+}
+
+function MicroStage({ mode, sim, params, flowMode, paused }) {
+  const layerRef = useRef(null)
+  const ionRef = useRef(null)
+  const flashRef = useRef(null)
+  const countRef = useRef(null)
+  const particlesRef = useRef([])
+  const flashesRef = useRef([])
+  const countNRef = useRef(0)
+
+  const dir = mode === 'atomic' || flowMode === 'electron' ? -1 : 1
+  const speed = 50 + 95 * Math.log10(Math.max(sim.driftV, 1e-8) * 1e4 + 1)
+  const tubeH = 70 + Math.min(95, Math.sqrt(params.areaMm2) * 38)
+  const wireX = 70
+  const wireW = 130 + (params.length / CIRCUIT_RANGES.length.max) * 470
+  const wireH = 28 + Math.min(64, Math.sqrt(params.areaMm2) * 26)
+  const collRate = 0.4 + Math.log10(sim.material.resistivity / 1.7e-8 + 1) * 2.2
+  const dotCount = mode === 'cross'
+    ? Math.min(36, Math.max(6, Math.round(4 + params.areaMm2 * 5)))
+    : mode === 'geometry'
+      ? Math.min(30, Math.max(5, Math.round(5 + params.areaMm2 * 3)))
+      : Math.min(26, Math.max(6, Math.round(7 + (sim.material.carrierDensity / 8.5e28) * 12)))
+
+  const stateRef = useRef({})
+  stateRef.current = { dir, speed, paused, collRate, wireX, wireW, wireH, tubeH, mode }
+
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    countNRef.current = 0
+    particlesRef.current = []
+    flashesRef.current = []
+    const boundsFor = (s) => (
+      s.mode === 'cross'
+        ? { x0: 60, x1: 660, y0: 150 - s.tubeH / 2 + 10, y1: 150 + s.tubeH / 2 - 10 }
+        : s.mode === 'geometry'
+          ? { x0: s.wireX + 8, x1: s.wireX + s.wireW - 8, y0: 150 - s.wireH / 2 + 6, y1: 150 + s.wireH / 2 - 6 }
+          : { x0: 70, x1: 650, y0: 100, y1: 220 }
+    )
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      const s = stateRef.current
+      const layer = layerRef.current
+      if (layer && !s.paused) {
+        const kids = layer.children
+        const b = boundsFor(s)
+        if (particlesRef.current.length !== kids.length) {
+          particlesRef.current = Array.from({ length: kids.length }, () => ({
+            x: b.x0 + Math.random() * (b.x1 - b.x0),
+            y: b.y0 + Math.random() * (b.y1 - b.y0),
+            vy: 0,
+            vxJit: 0,
+            collideIn: Math.random() * 2,
+          }))
+          countNRef.current = 0
+        }
+        for (let i = 0; i < kids.length; i += 1) {
+          const p = particlesRef.current[i]
+          if (s.mode === 'atomic') {
+            p.collideIn -= dt
+            if (p.collideIn <= 0) {
+              p.collideIn = -Math.log(Math.random()) / Math.max(0.05, s.collRate)
+              p.vy = (Math.random() - 0.5) * 260
+              p.vxJit = (Math.random() - 0.5) * 140
+              const flashes = flashRef.current?.children
+              if (flashes && flashes.length) {
+                const slot = flashesRef.current.findIndex((f) => f.life <= 0)
+                const idx = slot === -1 ? i % flashes.length : slot
+                flashesRef.current[idx] = { el: flashes[idx], life: 0.45 }
+                flashes[idx].setAttribute('cx', p.x.toFixed(1))
+                flashes[idx].setAttribute('cy', p.y.toFixed(1))
+              }
+            }
+            p.vy *= Math.exp(-3 * dt)
+            p.vxJit *= Math.exp(-2.5 * dt)
+            p.x += (s.dir * s.speed + p.vxJit) * dt
+            p.y += p.vy * dt
+            if (p.y < b.y0) { p.y = b.y0; p.vy = Math.abs(p.vy) }
+            if (p.y > b.y1) { p.y = b.y1; p.vy = -Math.abs(p.vy) }
+          } else {
+            const prevX = p.x
+            p.x += s.dir * s.speed * dt
+            if (s.mode === 'cross' && countRef.current) {
+              const crossed = s.dir < 0 ? (prevX > 470 && p.x <= 470) : (prevX < 470 && p.x >= 470)
+              if (crossed) countNRef.current += 1
+            }
+          }
+          if (p.x < b.x0) { p.x = b.x1; p.y = b.y0 + Math.random() * (b.y1 - b.y0) }
+          if (p.x > b.x1) { p.x = b.x0; p.y = b.y0 + Math.random() * (b.y1 - b.y0) }
+          if (s.mode !== 'atomic') p.y = Math.min(b.y1, Math.max(b.y0, p.y))
+          kids[i].setAttribute('cx', p.x.toFixed(1))
+          kids[i].setAttribute('cy', p.y.toFixed(1))
+        }
+        if (s.mode === 'cross' && countRef.current) {
+          countRef.current.textContent = `${countNRef.current} e⁻ past the marked plane`
+        }
+      }
+      // ion jitter runs even in atomic view only
+      const ions = ionRef.current?.children
+      if (ions && ions.length && s.mode === 'atomic' && !s.paused) {
+        for (let i = 0; i < ions.length; i += 1) {
+          const dx = (Math.sin(now / 260 + i * 1.7) * 1.8).toFixed(2)
+          const dy = (Math.cos(now / 310 + i * 2.3) * 1.8).toFixed(2)
+          ions[i].setAttribute('transform', `translate(${dx},${dy})`)
+        }
+      }
+      // decay collision flashes
+      if (flashesRef.current.length && flashRef.current) {
+        for (const f of flashesRef.current) {
+          if (f.life > 0) {
+            f.life -= dt
+            f.el.setAttribute('opacity', Math.max(0, f.life / 0.45).toFixed(2))
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [mode])
+
+  const carrierClass = mode === 'atomic' || flowMode === 'electron' ? 'circuit-electron' : 'circuit-hole'
+  const ions = []
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 9; col += 1) {
+      ions.push({ x: 95 + col * 65, y: 110 + row * 34 })
+    }
+  }
+
+  return (
+    <svg viewBox="0 0 720 300" className="circuit-svg micro-svg" role="img" aria-label="Microscopic view inside the wire">
+      {mode === 'cross' && (
+        <g>
+          <rect x="40" y={150 - tubeH / 2} width="640" height={tubeH} rx="18" fill="rgba(118,185,0,0.05)" stroke="rgba(118,185,0,0.3)" strokeWidth="1.4" />
+          <line x1="470" y1="66" x2="470" y2="234" strokeDasharray="4 5" stroke="#A3E635" strokeWidth="1.6" />
+          <text x="480" y="72" className="circuit-label small">plane A = {fmt(params.areaMm2)} mm²</text>
+          <text x="60" y="44" className="circuit-label">I = {fmt(sim.current)} A</text>
+          <text x="60" y="62" className="circuit-label tiny">{dir < 0 ? 'e⁻ drift ← (opposite conventional I)' : 'conventional I →'}</text>
+          <text ref={countRef} x="60" y="272" className="circuit-label small">0 e⁻ past the marked plane</text>
+          <text x="60" y="288" className="circuit-label tiny">real rate: {sim.electronsPerSec.toExponential(2)} e⁻/s · v_d = {fmt(sim.driftV * 1000)} mm/s</text>
+        </g>
+      )}
+      {mode === 'geometry' && (
+        <g>
+          <rect x={wireX} y={150 - wireH / 2} width={wireW} height={wireH} rx="10" fill="rgba(118,185,0,0.06)" stroke="rgba(118,185,0,0.4)" strokeWidth="1.4" />
+          <line x1={wireX} y1={150 + wireH / 2 + 22} x2={wireX + wireW} y2={150 + wireH / 2 + 22} stroke="#3a5a12" strokeWidth="1.2" />
+          <line x1={wireX} y1={150 + wireH / 2 + 17} x2={wireX} y2={150 + wireH / 2 + 27} stroke="#3a5a12" strokeWidth="1.2" />
+          <line x1={wireX + wireW} y1={150 + wireH / 2 + 17} x2={wireX + wireW} y2={150 + wireH / 2 + 27} stroke="#3a5a12" strokeWidth="1.2" />
+          <text x={wireX + wireW / 2} y={150 + wireH / 2 + 40} textAnchor="middle" className="circuit-label small">L = {fmt(params.length)} m</text>
+          <text x={wireX - 12} y={150 + wireH / 2 + 8} textAnchor="end" className="circuit-label small">A</text>
+          <text x={wireX - 12} y={150 - wireH / 2} textAnchor="end" className="circuit-label tiny">{fmt(params.areaMm2)} mm²</text>
+          <text x="60" y="44" className="circuit-label">{sim.material.name} · ρ = {sim.material.resistivity.toExponential(1)} Ω·m</text>
+          <text x="560" y="238" className="circuit-label small">R_wire = {fmt(sim.wireR)} Ω</text>
+          <rect x="560" y="244" width="120" height="9" fill="none" stroke="#3a5a12" strokeWidth="1" />
+          <rect x="560" y="244" width={120 * Math.min(1, sim.wireR / 40)} height="9" fill="#76B900" opacity="0.8" />
+        </g>
+      )}
+      {mode === 'atomic' && (
+        <g>
+          <rect x="55" y="85" width="610" height="150" rx="14" fill="rgba(118,185,0,0.04)" stroke="rgba(118,185,0,0.25)" strokeWidth="1.2" />
+          <g ref={ionRef}>
+            {ions.map((ion, i) => (
+              <g key={i}>
+                <circle cx={ion.x} cy={ion.y} r="9" className="circuit-ion" />
+                <text x={ion.x} y={ion.y + 3} textAnchor="middle" className="circuit-label tiny" pointerEvents="none">+</text>
+              </g>
+            ))}
+          </g>
+          <text x="60" y="44" className="circuit-label">{sim.material.name} lattice · ρ = {sim.material.resistivity.toExponential(1)} Ω·m · n = {sim.material.carrierDensity.toExponential(1)} m⁻³</text>
+          <text x="60" y="62" className="circuit-label tiny">illustrative scatter rate ≈ {collRate.toFixed(1)}×/s per electron — switch material and watch collisions change</text>
+        </g>
+      )}
+      <g ref={layerRef} aria-hidden="true">
+        {Array.from({ length: dotCount }, (_, i) => <circle key={`${mode}-${i}`} r={mode === 'atomic' ? 2.6 : 3.2} className={carrierClass} />)}
+      </g>
+      <g ref={flashRef} aria-hidden="true">
+        {mode === 'atomic' && Array.from({ length: 8 }, (_, i) => <circle key={i} r="8" className="micro-flash" opacity="0" />)}
+      </g>
+    </svg>
+  )
+}
+
 export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = false }) {
   const [params, setParams] = useState(DEFAULT_CIRCUIT)
   const [flowMode, setFlowMode] = useState('electron')
   const [paused, setPaused] = useState(false)
   const [wordTarget, setWordTarget] = useState('current')
   const [revealAnswer, setRevealAnswer] = useState(false)
+  const [microMode, setMicroMode] = useState('cross')
   const sim = useMemo(() => simulateCircuit(params), [params])
   const word = useMemo(() => wordProblem(wordTarget, params, sim), [wordTarget, params, sim])
 
@@ -257,6 +451,17 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
           <button className="button button-primary" onClick={() => onPractice("Ohm's Law")}>Practice Ohm's Law</button>
         </section>
       </div>
+
+      <section className="chip-spec-card circuit-micro-card">
+        <div className="chip-panel-heading"><div><p className="eyebrow">UP CLOSE · INSIDE THE WIRE</p><h2>{microMode === 'cross' ? 'Counting the charge' : microMode === 'geometry' ? 'Shape makes resistance' : 'Scattering off the lattice'}</h2></div>
+          <div className="chip-mode-toggle" role="tablist" aria-label="Microscope view">
+            {MICRO_MODES.map((m) => <button key={m.id} role="tab" aria-selected={microMode === m.id} className={`chip-mode ${microMode === m.id ? 'active' : ''}`} onClick={() => setMicroMode(m.id)}>{m.label}</button>)}
+            <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
+          </div>
+        </div>
+        <MicroStage mode={microMode} sim={sim} params={params} flowMode={flowMode} paused={paused || reduceMotion} />
+        <p className="circuit-word-hint">{MICRO_CAPTIONS[microMode]}</p>
+      </section>
     </div>
   )
 }
