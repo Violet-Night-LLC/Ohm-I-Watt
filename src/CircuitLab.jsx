@@ -167,6 +167,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
   const flashLivesRef = useRef([])
   const countNRef = useRef(0)
   const slabRef = useRef(null)
+  const slabFaceRef = useRef(null)
   const sweptTextRef = useRef(null)
   const crossRef = useRef({ t: 0, swept: 0 })
 
@@ -183,7 +184,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
       ? Math.min(30, Math.max(5, Math.round(5 + params.areaMm2 * 3)))
       : Math.min(26, Math.max(6, Math.round(7 + (sim.material.carrierDensity / 8.5e28) * 12)))
   const bounds = mode === 'cross'
-    ? { x0: 60, x1: 660, y0: 150 - tubeH / 2 + 10, y1: 150 + tubeH / 2 - 10 }
+    ? { x0: 82, x1: 638, y0: 150 - tubeH / 2 + 12, y1: 150 + tubeH / 2 - 12 }
     : mode === 'geometry'
       ? { x0: wireX + 8, x1: wireX + wireW - 8, y0: 150 - wireH / 2 + 6, y1: 150 + wireH / 2 - 6 }
       : { x0: 70, x1: 650, y0: 100, y1: 220 }
@@ -233,6 +234,9 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
           if (slab) {
             slab.setAttribute('x', (s.dir < 0 ? 470 : 470 - slabW).toFixed(1))
             slab.setAttribute('width', slabW.toFixed(1))
+            if (slabFaceRef.current) {
+              slabFaceRef.current.setAttribute('cx', (s.dir < 0 ? 470 + slabW : 470 - slabW).toFixed(1))
+            }
           }
         }
         for (let i = 0; i < kids.length; i += 1) {
@@ -325,10 +329,16 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
     <svg viewBox="0 0 720 300" className="circuit-svg micro-svg" role="img" aria-label="Microscopic view inside the wire">
       {mode === 'cross' && (
         <g>
-          <rect x="40" y={150 - tubeH / 2} width="640" height={tubeH} rx="18" fill="rgba(118,185,0,0.05)" stroke="rgba(118,185,0,0.3)" strokeWidth="1.4" />
-          <rect ref={slabRef} x="470" y={150 - tubeH / 2} width="0" height={tubeH} fill="rgba(255,184,107,0.10)" stroke="rgba(255,184,107,0.5)" strokeWidth="1" strokeDasharray="3 3" />
-          <line x1="470" y1="66" x2="470" y2="234" strokeDasharray="4 5" stroke="#A3E635" strokeWidth="1.6" />
-          <text x="480" y="72" className="circuit-label small">plane A = {fmt(params.areaMm2)} mm²</text>
+          {/* cylinder body */}
+          <rect x="60" y={150 - tubeH / 2} width="590" height={tubeH} fill="rgba(118,185,0,0.05)" stroke="rgba(118,185,0,0.3)" strokeWidth="1.4" />
+          <ellipse cx="60" cy="150" rx="11" ry={tubeH / 2} fill="#0b0b0b" stroke="rgba(118,185,0,0.35)" strokeWidth="1.2" />
+          <line x1="70" y1={150 - tubeH / 2 + 6} x2="640" y2={150 - tubeH / 2 + 6} stroke="rgba(138,230,0,0.15)" strokeWidth="3" />
+          {/* swept-volume slab (animated) */}
+          <rect ref={slabRef} x="470" y={150 - tubeH / 2} width="0" height={tubeH} fill="rgba(255,184,107,0.10)" />
+          <ellipse ref={slabFaceRef} cx="470" cy="150" rx="10" ry={tubeH / 2} fill="rgba(255,184,107,0.14)" stroke="rgba(255,184,107,0.55)" strokeWidth="1" strokeDasharray="3 3" />
+          {/* cross-section plane */}
+          <ellipse cx="470" cy="150" rx="10" ry={tubeH / 2} fill="rgba(163,230,53,0.08)" stroke="#A3E635" strokeWidth="1.6" strokeDasharray="4 4" />
+          <text x="486" y="64" className="circuit-label small">plane A = {fmt(params.areaMm2)} mm²</text>
           <text x="480" y="250" className="circuit-label tiny">shaded slab = |v_d|·Δt·A — every shaded e⁻ crosses in Δt</text>
           <text ref={sweptTextRef} x="480" y="266" className="circuit-label tiny">last Δt: — e⁻</text>
           <text x="60" y="44" className="circuit-label">I = {fmt(sim.current)} A</text>
@@ -374,6 +384,9 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
             cy={bounds.y0 + ((i * 53.7) % (bounds.y1 - bounds.y0))} />
         ))}
       </g>
+      {mode === 'cross' && (
+        <ellipse cx="650" cy="150" rx="11" ry={tubeH / 2} fill="rgba(118,185,0,0.09)" stroke="rgba(118,185,0,0.55)" strokeWidth="1.4" />
+      )}
       <g ref={flashRef} aria-hidden="true">
         {mode === 'atomic' && Array.from({ length: 8 }, (_, i) => <circle key={i} r="8" className="micro-flash" opacity="0" />)}
       </g>
