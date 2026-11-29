@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { PHYS_DEFAULTS, PHYS_RANGES, SEMI_MATERIALS, depletionState, semiMaterial, thermalHopRate } from './semiModel.js'
 import {
   DATAPATH_STAGES,
   DIE_BLOCKS,
@@ -14,6 +15,7 @@ import {
 
 const TABS = [
   { id: 'explore', label: 'Explore the die', hint: 'Hover the floorplan blocks' },
+  { id: 'physics', label: 'Semiconductor physics', hint: 'Band gap & junction, live' },
   { id: 'datapath', label: 'Live datapath', hint: 'Watch a clock cycle run' },
   { id: 'sandbox', label: 'Design sandbox', hint: 'Balance CPU vs GPU' },
 ]
@@ -271,6 +273,309 @@ function LiveDatapath() {
   )
 }
 
+const PHYS_VIEWS = [
+  { id: 'bandgap', label: 'Band gap' },
+  { id: 'junction', label: 'PN junction' },
+]
+const PHYS_CAPTIONS = {
+  bandgap: 'Thermal energy lets electrons hop the forbidden gap into the conduction band — the hop rate scales like exp(−E_g/kT), so smaller gaps and higher temperatures flood the band (rate shown is illustrative).',
+  junction: 'Doped regions meet at a depletion zone held open by fixed ions. Forward bias narrows it and carriers stream across, recombining at the junction; reverse bias widens it and current stops.',
+}
+
+function PhysicsStage({ view, phys, paused }) {
+  const layerRef = useRef(null)
+  const flashRef = useRef(null)
+  const countRef = useRef(null)
+  const subRef = useRef(null)
+  const particlesRef = useRef([])
+  const poolRef = useRef({ hopIn: 0.6, recomb: 0 })
+  const flashLivesRef = useRef([])
+
+  const material = semiMaterial(phys.materialId)
+  const rate = thermalHopRate(material.bandGapEv, phys.tempK)
+  const ds = depletionState(phys.biasV)
+  const vbTop = 210
+  const bandH = 42
+  const gapPx = Math.min(140, 40 + material.bandGapEv * 18)
+  const cbTop = vbTop - gapPx - bandH
+  const depW = 50 + ds.widthFrac * 170
+  const depX = 360 - depW / 2
+
+  const bounds = view === 'bandgap'
+    ? {
+        vb: { x0: 66, x1: 654, y0: vbTop + 6, y1: vbTop + bandH - 6 },
+        cb: { x0: 66, x1: 654, y0: cbTop + 6, y1: cbTop + bandH - 6 },
+      }
+    : {
+        p: { x0: 66, x1: depX - 10, y0: 96, y1: 224 },
+        n: { x0: depX + depW + 10, x1: 654, y0: 96, y1: 224 },
+      }
+  const dotCount = view === 'bandgap' ? 56 : 28
+
+  const stateRef = useRef({})
+  stateRef.current = { view, paused, rate, ds, bounds, vbTop, bandH, cbTop }
+
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    particlesRef.current = []
+    flashLivesRef.current = []
+    poolRef.current = { hopIn: 0.6, recomb: 0 }
+    const scatter = (b) => ({ x: b.x0 + Math.random() * (b.x1 - b.x0), y: b.y0 + Math.random() * (b.y1 - b.y0) })
+    const tick = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      const s = stateRef.current
+      const layer = layerRef.current
+      if (layer && !s.paused) {
+        const kids = layer.children
+        if (particlesRef.current.length !== kids.length) {
+          if (s.view === 'bandgap') {
+            const b = s.bounds.vb
+            particlesRef.current = [
+              ...Array.from({ length: 24 }, (_, i) => ({
+                role: 'vb',
+                hx: b.x0 + ((i * 53.7) % (b.x1 - b.x0)),
+                hy: b.y0 + ((i * 31.3) % (b.y1 - b.y0)),
+              })),
+              ...Array.from({ length: 16 }, () => ({ role: 'carrier', active: false, phase: 'cb', x: 0, y: 0, vx: 0, vy: 0 })),
+              ...Array.from({ length: 16 }, () => ({ role: 'hole', active: false, x: 0, y: 0, vx: 0, vy: 0 })),
+            ]
+          } else {
+            particlesRef.current = [
+              ...Array.from({ length: 14 }, () => ({ role: 'hole', flow: false, vx: 0, vy: 0, ...scatter(s.bounds.p) })),
+              ...Array.from({ length: 14 }, () => ({ role: 'electron', flow: false, vx: 0, vy: 0, ...scatter(s.bounds.n) })),
+            ]
+          }
+          poolRef.current = { hopIn: 0.6, recomb: 0 }
+        }
+        const pool = poolRef.current
+        if (s.view === 'bandgap') {
+          const vb = s.bounds.vb
+          const cb = s.bounds.cb
+          pool.hopIn -= dt
+          if (pool.hopIn <= 0) {
+            pool.hopIn = -Math.log(Math.random()) / Math.max(0.02, s.rate)
+            const carrier = particlesRef.current.find((p) => p.role === 'carrier' && !p.active)
+            const hole = particlesRef.current.find((p) => p.role === 'hole' && !p.active)
+            const src = particlesRef.current[Math.floor(Math.random() * 24)]
+            if (carrier && hole && src) {
+              carrier.active = true
+              carrier.phase = 'hop'
+              carrier.x = src.hx
+              carrier.y = vb.y1 - 4
+              carrier.vx = (Math.random() - 0.5) * 30
+              hole.active = true
+              hole.x = src.hx
+              hole.y = vb.y0 + Math.random() * (vb.y1 - vb.y0)
+              hole.vx = 0
+              hole.vy = 0
+            }
+          }
+          for (let i = 0; i < kids.length; i += 1) {
+            const p = particlesRef.current[i]
+            if (p.role === 'vb') {
+              kids[i].setAttribute('cx', (p.hx + Math.sin(now / 340 + i * 1.9) * 1.6).toFixed(1))
+              kids[i].setAttribute('cy', (p.hy + Math.cos(now / 410 + i * 2.7) * 1.6).toFixed(1))
+              kids[i].setAttribute('fill', '#3a5a12')
+              kids[i].setAttribute('opacity', '1')
+            } else if (p.role === 'carrier') {
+              if (!p.active) { kids[i].setAttribute('opacity', '0'); continue }
+              if (p.phase === 'hop') {
+                p.y -= 95 * dt
+                p.x += p.vx * dt
+                if (p.y <= (cb.y0 + cb.y1) / 2) p.phase = 'cb'
+              } else {
+                if (Math.random() < 2 * dt) { p.vx = (Math.random() - 0.5) * 60; p.vy = (Math.random() - 0.5) * 40 }
+                p.vx *= Math.exp(-1.5 * dt)
+                p.vy *= Math.exp(-1.5 * dt)
+                p.x = Math.min(cb.x1, Math.max(cb.x0, p.x + p.vx * dt))
+                p.y = Math.min(cb.y1, Math.max(cb.y0, p.y + p.vy * dt))
+              }
+              kids[i].setAttribute('cx', p.x.toFixed(1))
+              kids[i].setAttribute('cy', p.y.toFixed(1))
+              kids[i].setAttribute('fill', '#8AE600')
+              kids[i].setAttribute('opacity', '1')
+            } else {
+              if (!p.active) { kids[i].setAttribute('opacity', '0'); continue }
+              if (Math.random() < 1.5 * dt) { p.vx = (Math.random() - 0.5) * 24; p.vy = (Math.random() - 0.5) * 16 }
+              p.vx *= Math.exp(-1.5 * dt)
+              p.vy *= Math.exp(-1.5 * dt)
+              p.x = Math.min(vb.x1, Math.max(vb.x0, p.x + p.vx * dt))
+              p.y = Math.min(vb.y1, Math.max(vb.y0, p.y + p.vy * dt))
+              kids[i].setAttribute('cx', p.x.toFixed(1))
+              kids[i].setAttribute('cy', p.y.toFixed(1))
+              kids[i].setAttribute('fill', '#D4B8FF')
+              kids[i].setAttribute('opacity', '1')
+            }
+          }
+          if (countRef.current) {
+            const free = particlesRef.current.filter((p) => p.role === 'carrier' && p.active && p.phase === 'cb').length
+            const holes = particlesRef.current.filter((p) => p.role === 'hole' && p.active).length
+            countRef.current.textContent = `free e⁻ in CB: ${free} · holes in VB: ${holes}`
+          }
+        } else {
+          const speedF = 50 + 160 * s.ds.flowFrac
+          for (let i = 0; i < kids.length; i += 1) {
+            const p = particlesRef.current[i]
+            const home = p.role === 'hole' ? s.bounds.p : s.bounds.n
+            const dirF = p.role === 'hole' ? 1 : -1
+            if (!p.flow) {
+              if (s.ds.mode === 'forward' && Math.random() < s.ds.flowFrac * 4 * dt) {
+                p.flow = true
+                p.vx = dirF * speedF
+              } else if (Math.random() < 2.5 * dt) {
+                p.vx = (Math.random() - 0.5) * 50
+                p.vy = (Math.random() - 0.5) * 40
+              } else {
+                p.vx *= Math.exp(-1.8 * dt)
+                p.vy *= Math.exp(-1.8 * dt)
+              }
+            }
+            p.x += p.vx * dt
+            p.y += p.vy * dt
+            p.y = Math.min(home.y1, Math.max(home.y0, p.y))
+            if (p.flow) {
+              const crossed = p.role === 'electron' ? p.x <= 360 : p.x >= 360
+              if (crossed) {
+                pool.recomb += 1
+                const flashes = flashRef.current?.children
+                if (flashes && flashes.length) {
+                  if (flashLivesRef.current.length !== flashes.length) flashLivesRef.current = new Array(flashes.length).fill(0)
+                  let idx = flashLivesRef.current.findIndex((life) => life <= 0)
+                  if (idx === -1) idx = i % flashes.length
+                  flashLivesRef.current[idx] = 0.45
+                  flashes[idx].setAttribute('cx', (360 + (Math.random() - 0.5) * 20).toFixed(1))
+                  flashes[idx].setAttribute('cy', p.y.toFixed(1))
+                }
+                p.flow = false
+                p.vx = 0
+                p.vy = 0
+                p.x = home.x0 + Math.random() * (home.x1 - home.x0)
+                p.y = home.y0 + Math.random() * (home.y1 - home.y0)
+              }
+            } else {
+              p.x = Math.min(home.x1, Math.max(home.x0, p.x))
+            }
+            kids[i].setAttribute('cx', p.x.toFixed(1))
+            kids[i].setAttribute('cy', p.y.toFixed(1))
+            kids[i].setAttribute('fill', p.role === 'hole' ? '#D4B8FF' : '#8AE600')
+            kids[i].setAttribute('opacity', '1')
+          }
+          if (subRef.current) subRef.current.textContent = `${s.ds.mode} bias · recombinations: ${pool.recomb}`
+        }
+      }
+      const flashes = flashRef.current?.children
+      if (flashes && flashLivesRef.current.length) {
+        for (let j = 0; j < flashes.length; j += 1) {
+          const life = flashLivesRef.current[j] || 0
+          if (life > 0) {
+            flashLivesRef.current[j] = life - dt
+            flashes[j].setAttribute('opacity', Math.max(0, (life - dt) / 0.45).toFixed(2))
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [view])
+
+  const ionRows = [0, 1, 2, 3, 4]
+  return (
+    <svg viewBox="0 0 720 300" className="circuit-svg micro-svg" role="img" aria-label="Semiconductor physics view">
+      {view === 'bandgap' && (
+        <g>
+          <rect x="60" y={cbTop} width="600" height={bandH} className="semi-band" />
+          <rect x="60" y={vbTop} width="600" height={bandH} className="semi-band" />
+          <rect x="60" y={cbTop + bandH} width="600" height={vbTop - cbTop - bandH} className="semi-gap" />
+          <text x="70" y={cbTop + bandH / 2 + 4} className="circuit-label small">conduction band</text>
+          <text x="70" y={vbTop + bandH / 2 + 4} className="circuit-label small">valence band</text>
+          <text x="360" y={cbTop + bandH + gapPx / 2 + 4} textAnchor="middle" className="circuit-label small">forbidden gap · E_g = {material.bandGapEv} eV</text>
+          <text x="60" y="30" className="circuit-label">{material.name} · T = {phys.tempK} K</text>
+          <text x="60" y="48" className="circuit-label tiny">hop rate ∝ exp(−E_g/kT) — illustrative ≈ {rate.toFixed(2)}/s</text>
+          <text ref={countRef} x="60" y="272" className="circuit-label small">free e⁻ in CB: 0 · holes in VB: 0</text>
+          <text x="60" y="288" className="circuit-label tiny">dim green = bound e⁻ · bright green = free e⁻ in CB · purple = hole left behind</text>
+        </g>
+      )}
+      {view === 'junction' && (
+        <g>
+          <rect x="60" y="90" width={depX - 60} height="140" className="zoom-ptype" opacity="0.5" />
+          <rect x={depX} y="90" width={depW} height="140" className="semi-depl" />
+          <rect x={depX + depW} y="90" width={660 - depX - depW} height="140" className="zoom-ntype" opacity="0.5" />
+          {ionRows.map((i) => (
+            <g key={`ion-${i}`}>
+              <text x={depX + 10} y={106 + i * 26} className="semi-ion">−</text>
+              <text x={depX + depW - 16} y={106 + i * 26} className="semi-ion">+</text>
+            </g>
+          ))}
+          {[120, 160, 200].map((y) => (
+            <g key={`f-${y}`}>
+              <line x1={depX + depW - 26} y1={y} x2={depX + 26} y2={y} stroke="#A3E635" strokeWidth="1.1" strokeDasharray="3 3" />
+              <path d={`M ${depX + 26},${y} L ${depX + 34},${y - 4} L ${depX + 34},${y + 4} Z`} fill="#A3E635" />
+            </g>
+          ))}
+          <text x="120" y="84" className="circuit-label small">p-type · holes ⊕</text>
+          <text x="600" y="84" textAnchor="end" className="circuit-label small">n-type · e⁻</text>
+          <text x="360" y="248" textAnchor="middle" className="circuit-label tiny">depletion region — fixed ions, built-in field ←</text>
+          <text x="60" y="30" className="circuit-label">V_bias = {phys.biasV} V · {ds.mode}{ds.mode === 'forward' ? ' — diode conducts' : ds.mode === 'reverse' ? ' — junction blocks' : ''}</text>
+          <text ref={subRef} x="60" y="48" className="circuit-label tiny">…</text>
+          <text x="60" y="272" className="circuit-label small">purple = holes (p) · green = electrons (n) · orange flash = recombination</text>
+          <text x="60" y="288" className="circuit-label tiny">fixed ion charge holds the depletion region open; bias tilts the balance</text>
+        </g>
+      )}
+      <g ref={layerRef} aria-hidden="true">
+        {Array.from({ length: dotCount }, (_, i) => <circle key={`${view}-${i}`} r={view === 'junction' ? 4 : 3} className="zoom-electron" />)}
+      </g>
+      <g ref={flashRef} aria-hidden="true">
+        {view === 'junction' && Array.from({ length: 8 }, (_, i) => <circle key={i} r="9" className="semi-flash" opacity="0" />)}
+      </g>
+    </svg>
+  )
+}
+
+function PhysicsLab({ reduceMotion = false }) {
+  const [view, setView] = useState('bandgap')
+  const [phys, setPhys] = useState(PHYS_DEFAULTS)
+  const [paused, setPaused] = useState(false)
+  const set = (key) => (event) => setPhys((c) => ({ ...c, [key]: Number(event.target.value) }))
+  const ds = depletionState(phys.biasV)
+  const material = semiMaterial(phys.materialId)
+  return (
+    <section className="chip-die-card semi-card">
+      <div className="chip-panel-heading"><div><p className="eyebrow">SEMICONDUCTOR PHYSICS · LIVE</p><h2>{view === 'bandgap' ? 'Hopping the band gap' : 'Inside the p–n junction'}</h2></div>
+        <div className="chip-mode-toggle" role="tablist" aria-label="Physics view">
+          {PHYS_VIEWS.map((v) => <button key={v.id} role="tab" aria-selected={view === v.id} className={`chip-mode ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>{v.label}</button>)}
+          <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
+        </div>
+      </div>
+      <PhysicsStage view={view} phys={phys} paused={paused || reduceMotion} />
+      <div className="chip-slider-grid semi-sliders">
+        {view === 'bandgap' ? (
+          <>
+            <label className="chip-slider">
+              <span className="chip-slider-top"><span>Material (E_g)</span><strong>{material.name} · {material.bandGapEv} eV</strong></span>
+              <select value={phys.materialId} onChange={(event) => setPhys((c) => ({ ...c, materialId: event.target.value }))}>
+                {SEMI_MATERIALS.map((m) => <option key={m.id} value={m.id}>{m.name} · E_g {m.bandGapEv} eV</option>)}
+              </select>
+            </label>
+            <label className="chip-slider">
+              <span className="chip-slider-top"><span>{PHYS_RANGES.tempK.label}</span><strong>{phys.tempK} {PHYS_RANGES.tempK.unit}</strong></span>
+              <input type="range" min={PHYS_RANGES.tempK.min} max={PHYS_RANGES.tempK.max} step={PHYS_RANGES.tempK.step} value={phys.tempK} onChange={set('tempK')} />
+            </label>
+          </>
+        ) : (
+          <label className="chip-slider">
+            <span className="chip-slider-top"><span>{PHYS_RANGES.biasV.label}</span><strong>{phys.biasV} {PHYS_RANGES.biasV.unit} — {ds.mode}</strong></span>
+            <input type="range" min={PHYS_RANGES.biasV.min} max={PHYS_RANGES.biasV.max} step={PHYS_RANGES.biasV.step} value={phys.biasV} onChange={set('biasV')} />
+          </label>
+        )}
+      </div>
+      <p className="circuit-honest-note">{PHYS_CAPTIONS[view]}</p>
+    </section>
+  )
+}
+
 function SandboxBar({ label, value, max, unit, tone }) {
   const width = Math.max(2, Math.min(100, (value / max) * 100))
   return (
@@ -359,7 +664,7 @@ function DesignSandbox() {
   )
 }
 
-export default function ChipDesignLab({ onAskTutor }) {
+export default function ChipDesignLab({ onAskTutor, reduceMotion = false }) {
   const [tab, setTab] = useState('explore')
   return (
     <div className="chip-lab-page">
@@ -369,6 +674,7 @@ export default function ChipDesignLab({ onAskTutor }) {
         {TABS.map((item) => <button key={item.id} role="tab" aria-selected={tab === item.id} className={`chip-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}><strong>{item.label}</strong><small>{item.hint}</small></button>)}
       </div>
       {tab === 'explore' && <DieExplorer onAskTutor={onAskTutor} />}
+      {tab === 'physics' && <PhysicsLab reduceMotion={reduceMotion} />}
       {tab === 'datapath' && <LiveDatapath />}
       {tab === 'sandbox' && <DesignSandbox />}
       <section className="offline-note chip-offline"><span>⚡</span><span>Every diagram and simulation runs locally in your browser.</span></section>

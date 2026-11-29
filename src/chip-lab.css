@@ -244,6 +244,14 @@
 .zoom-hole { fill: #D4B8FF; }
 .zoom-electron { fill: #8AE600; }
 
+.semi-card { margin-top: 14px; }
+.semi-sliders { margin-top: 10px; }
+.semi-band { fill: rgba(118, 185, 0, 0.06); stroke: rgba(118, 185, 0, 0.35); stroke-width: 1.2; }
+.semi-gap { fill: rgba(255, 184, 107, 0.04); stroke: rgba(255, 184, 107, 0.35); stroke-width: 1; stroke-dasharray: 4 4; }
+.semi-depl { fill: rgba(118, 185, 0, 0.10); stroke: rgba(138, 230, 0, 0.4); stroke-width: 1; stroke-dasharray: 3 3; }
+.semi-ion { fill: #9fb78a; font: 700 11px var(--mono); }
+.semi-flash { fill: none; stroke: #FFB86B; stroke-width: 1.6; pointer-events: none; }
+
 /* ---------- sandbox ---------- */
 .chip-slider-grid {
   display: grid;
