@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createAppliedProblem, createProblem, solveMathInput } from './math.js'
+import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import { prepareMathPreviewContent } from './math-markdown.js'
 import { askOllamaStream, checkOllama, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
 import NotationZoomLayer from './NotationZoomLayer.jsx'
@@ -556,7 +557,7 @@ function App() {
           {page === 'solver' && <ProblemSolverPage mode={solverMode} setMode={(mode) => { setSolverMode(mode); setSolverResult(null); setSolverError('') }} result={solverResult} error={solverError} onSolve={solveProblem} onAskTutor={openTutor} skills={SKILLS} speechRate={settings.speechRate} />}
           {page === 'calculator' && <CalculatorPage onAskTutor={openTutor} />}
           {page === 'tutor' && <OllamaTutorPage initialContext={tutorContext} returnPage={tutorReturnPage} onBack={() => setPage(tutorReturnPage)} onOpenScratch={openScratchModal} onInference={recordInference} copiedMessage={copiedMessage} copyError={copyError} onCopy={copyTutorResponse} />}
-          {page === 'agent' && <Suspense fallback={<div className="agent-loading">Loading local agent tools…</div>}><LazyAgentPage inferenceHistory={inferenceHistory} onInference={recordInference} onOpenScratch={openScratchModal} /></Suspense>}
+          {page === 'agent' && <Suspense fallback={<div className="agent-loading">Loading local agent tools…</div>}><LazyAgentPage inferenceHistory={inferenceHistory} onInference={recordInference} /></Suspense>}
           {page === 'scratch' && <ScratchPad context={scratchContext} returnPage={scratchReturnPage} onBack={() => setPage(scratchReturnPage)} onAskTutor={openTutor} />}
           {page === 'applied' && <AppliedCalculusPage records={records} level={level} onRecord={saveAnswer} onAskTutor={openTutor} onOpenScratch={openScratchModal} field={appliedField} setField={setAppliedField} problem={appliedProblem} setProblem={setAppliedProblem} selected={appliedSelected} setSelected={setAppliedSelected} feedback={appliedFeedback} setFeedback={setAppliedFeedback} appliedFields={APPLIED_FIELDS} />}
           {page === 'chiplab' && <Suspense fallback={<div className="course-loading">Opening the chip lab…</div>}><LazyChipDesignLab onAskTutor={openTutor} /></Suspense>}
@@ -726,8 +727,74 @@ function AppliedCalculusPage({ records, level, onRecord, onAskTutor, onOpenScrat
           <section className="offline-note"><Icon name="bolt" size={16} /><span>Generated and explained on your device.</span></section>
         </aside>
       </div>
+      <section className="agent-labs">
+        <div className="agent-section-heading"><div><p className="eyebrow">BENCH TOOLS</p><h2>Try the physics yourself</h2></div><button className="text-link" onClick={() => onOpenScratch('Lab bench: I am working out a voltage divider or LED resistor calculation.')}>Open scratch pad <Icon name="pencil" size={14} /></button></div>
+        <div className="agent-lab-grid"><DividerLab /><LedLab /></div>
+      </section>
     </div>
   )
+}
+
+const fmt = (value, digits = 3) => {
+  if (!Number.isFinite(value)) return '—'
+  const abs = Math.abs(value)
+  if (abs !== 0 && (abs >= 10000 || abs < 0.01)) return value.toExponential(2)
+  return String(Number(value.toPrecision(digits)))
+}
+
+function DividerLab() {
+  const [vin, setVin] = useState('12')
+  const [r1, setR1] = useState('1000')
+  const [r2, setR2] = useState('2000')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+
+  function calculate(event) {
+    event.preventDefault()
+    try {
+      setResult(voltageDivider({ vin, r1, r2 }))
+      setError('')
+    } catch (calculationError) {
+      setResult(null)
+      setError(calculationError.message)
+    }
+  }
+
+  const lines = result ? [
+    `V_{out}=V_{in}\\frac{R_2}{R_1+R_2}=${fmt(result.vout)}\\ \\mathrm{V}`,
+    `I=\\frac{V_{in}}{R_1+R_2}=${fmt(result.current * 1000)}\\ \\mathrm{mA}`,
+    `P_{R_1}=${fmt(result.powerR1 * 1000)}\\ \\mathrm{mW}, \\quad P_{R_2}=${fmt(result.powerR2 * 1000)}\\ \\mathrm{mW}`,
+  ] : []
+
+  return <section className="math-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">V÷</span><div><p className="eyebrow">BENCH TOOL</p><h3>Voltage divider</h3></div></div><p className="math-lab-description">Two series resistors splitting a supply — the circuit behind potentiometers and sensor biasing.</p><form className="calculus-controls" onSubmit={calculate}><label>V<sub>in</sub> (V)<input type="number" value={vin} onChange={(event) => setVin(event.target.value)} step="any" /></label><label>R₁ (Ω)<input type="number" value={r1} onChange={(event) => setR1(event.target.value)} step="any" min="0" /></label><label>R₂ (Ω)<input type="number" value={r2} onChange={(event) => setR2(event.target.value)} step="any" min="0" /></label><button className="button button-primary" type="submit">Calculate</button></form>{error && <p className="solver-error">{error}</p>}{result && <div className="math-lab-result">{lines.map((latex) => <MathDisplay key={latex} latex={latex} />)}</div>}</section>
+}
+
+function LedLab() {
+  const [supply, setSupply] = useState('9')
+  const [ledId, setLedId] = useState('red')
+  const [current, setCurrent] = useState('20')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+
+  function calculate(event) {
+    event.preventDefault()
+    try {
+      const led = LED_PRESETS.find((item) => item.id === ledId) || LED_PRESETS[0]
+      setResult({ ...ledResistor({ supply, forwardVoltage: led.forwardVoltage, currentMa: current }), vf: led.forwardVoltage })
+      setError('')
+    } catch (calculationError) {
+      setResult(null)
+      setError(calculationError.message)
+    }
+  }
+
+  const lines = result ? [
+    `R_{min}=\\frac{V_s-V_f}{I}=\\frac{${fmt(Number(supply))}-${result.vf}}{${fmt(Number(current) / 1000)}}=${fmt(result.requiredR)}\\ \\Omega`,
+    `R_{E12}=${fmt(result.standardR)}\\ \\Omega \\Rightarrow I_{\\mathrm{actual}}=${fmt(result.actualCurrentMa)}\\ \\mathrm{mA}`,
+    `P_{\\mathrm{resistor}}=${fmt(result.resistorPower * 1000)}\\ \\mathrm{mW} \\Rightarrow \\text{use } \\geq ${fmt(result.rating)}\\ \\mathrm{W}`,
+  ] : []
+
+  return <section className="math-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">ΔV</span><div><p className="eyebrow">BENCH TOOL</p><h3>LED series resistor</h3></div></div><p className="math-lab-description">Size the current-limiting resistor for an LED — a real forward-bias problem from the diode chapter.</p><form className="calculus-controls" onSubmit={calculate}><label>Supply (V)<input type="number" value={supply} onChange={(event) => setSupply(event.target.value)} step="any" min="0" /></label><label>LED<select value={ledId} onChange={(event) => setLedId(event.target.value)}>{LED_PRESETS.map((led) => <option key={led.id} value={led.id}>{led.name} · V_f = {led.forwardVoltage} V</option>)}</select></label><label>Current (mA)<input type="number" value={current} onChange={(event) => setCurrent(event.target.value)} step="any" min="0" /></label><button className="button button-primary" type="submit">Calculate</button></form>{error && <p className="solver-error">{error}</p>}{result && <div className="math-lab-result">{lines.map((latex) => <MathDisplay key={latex} latex={latex} />)}</div>}</section>
 }
 
 function InferenceMeter({ metrics }) {
