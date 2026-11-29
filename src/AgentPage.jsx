@@ -1,16 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { askOllamaStream, checkOllama, combineAgentRuntime, getInferenceMetrics, getOllamaMetrics } from './ollama.js'
-import { solveMathInput } from './math.js'
-import { addMatrices, determinant2x2, formatMatrixLatex, multiplyMatrices } from './matrix.js'
+import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import MathContent from './MathContent.jsx'
 import { MathDisplay } from './MathDisplay.jsx'
 import './agent-output.css'
-import './agent-output.css'
 
 const EXAMPLES = [
-  { label: 'Power-rule derivative', prompt: 'Differentiate f(x) = 4x^3. Show the power rule and explain each step.' },
-  { label: 'RC circuit rate', prompt: 'For V(t) = 10(1 - e^(-t/7)) volts, with t in milliseconds, find and explain the initial rate of change.' },
-  { label: 'Matrix determinant', prompt: 'Explain how to calculate the determinant of [[1, 2], [3, 4]], then give the result.' },
+  { label: 'Drift velocity', prompt: 'A copper wire carries 2 A through a 1 mm^2 cross-section. With n = 8.5e28 free electrons per cubic metre, find the drift velocity and explain why it is so small.' },
+  { label: 'Series-parallel circuit', prompt: 'Two resistors of 6 ohm and 3 ohm are in parallel, in series with a 4 ohm resistor across a 12 V battery. Find the total current and the voltage across the parallel pair.' },
+  { label: 'Diode forward bias', prompt: 'Explain why a silicon diode needs about 0.7 V of forward bias before it conducts, and what happens to the depletion region.' },
 ]
 
 const WALKTHROUGH_STAGES = [
@@ -75,6 +73,7 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
   const [showWalkthrough, setShowWalkthrough] = useState(true)
   const [workStatus, setWorkStatus] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
+  const abortRef = useRef(null)
 
   async function refreshRuntime() {
     setChecking(true)
@@ -114,6 +113,8 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
     setCopyStatus('')
     setWorkStatus('Connecting to the selected local model…')
     const startedAt = performance.now()
+    const controller = new AbortController()
+    abortRef.current = controller
     let partialAnswer = ''
     try {
       const result = await askOllamaStream({
@@ -121,6 +122,7 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
         messages: [{ role: 'user', content: prompt.trim() }],
         context: '',
         walkthrough: showWalkthrough,
+        signal: controller.signal,
         onStarted: () => setWorkStatus('The model is generating the learner-facing walkthrough…'),
         onToken: (token) => {
           partialAnswer += token
@@ -132,12 +134,23 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
       onInference({ model: result.model, ...metrics, timestamp: new Date().toISOString() })
       setWorkStatus('Walkthrough complete.')
     } catch (requestError) {
-      setError(requestError.message)
-      setWorkStatus(partialAnswer ? 'The stream stopped early; partial work is shown.' : '')
+      if (controller.signal.aborted) {
+        const metrics = getInferenceMetrics({ message: partialAnswer }, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+        if (partialAnswer.trim()) onInference({ model, ...metrics, timestamp: new Date().toISOString() })
+        setWorkStatus(partialAnswer.trim() ? 'Generation stopped — partial work is shown.' : 'Generation stopped before a reply arrived.')
+      } else {
+        setError(requestError.message)
+        setWorkStatus(partialAnswer ? 'The stream stopped early; partial work is shown.' : '')
+      }
     } finally {
       setRunning(false)
+      if (abortRef.current === controller) abortRef.current = null
       refreshRuntime()
     }
+  }
+
+  function stopGeneration() {
+    abortRef.current?.abort()
   }
 
   async function copyAnswer() {
@@ -154,7 +167,7 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
   return (
     <div className="agent-page">
       <div className="page-title-row">
-        <div><p className="eyebrow">LOCAL MODEL CONTROL ROOM</p><h1>AI performance <em>workbench.</em></h1><p className="page-description">Inspect Ollama runtime health, measure inference, and experiment with calculus and matrices.</p></div>
+        <div><p className="eyebrow">LOCAL MODEL CONTROL ROOM</p><h1>AI performance <em>workbench.</em></h1><p className="page-description">Inspect Ollama runtime health, measure inference, and experiment with electronics bench tools.</p></div>
         <span className={`level-chip agent-status ${runtime?.connected ? 'connected' : 'offline'}`}><span className="tutor-connection-dot" />{checking ? 'Refreshing metrics' : runtime?.connected ? 'Local runtime connected' : 'Ollama unavailable'}</span>
       </div>
 
@@ -175,7 +188,7 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
         <section className="agent-playground">
           <div className="agent-section-heading"><div><p className="eyebrow">LOCAL INFERENCE PLAYGROUND</p><h2>Run an agent example</h2></div><span className="agent-local-badge">127.0.0.1 · local only</span></div>
           <div className="agent-example-chips" aria-label="Example prompts">{EXAMPLES.map((example) => <button key={example.label} className="agent-example-chip" onClick={() => setPrompt(example.prompt)}>{example.label}</button>)}</div>
-          <form onSubmit={runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a calculus or matrix question…" /><div className="agent-prompt-controls"><select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No model installed</option>}</select><button className="button button-primary" type="submit" disabled={!runtime?.connected || !model || !prompt.trim() || running}>{running ? 'Streaming solution…' : 'Run inference'} <AgentIcon name="arrow" /></button></div><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label></form>
+          <form onSubmit={runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a physics or circuit question…" /><div className="agent-prompt-controls"><select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No model installed</option>}</select><button className="button button-primary" type="submit" disabled={!runtime?.connected || !model || !prompt.trim() || running}>{running ? 'Streaming solution…' : 'Run inference'} <AgentIcon name="arrow" /></button>{running && <button type="button" className="button button-subtle agent-stop" onClick={stopGeneration}>Stop inference</button>}</div><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label></form>
           {error && <p className="solver-error" role="alert">{error}</p>}
           {running && !answer && <p className="agent-stream-status" role="status">{workStatus}</p>}
           {answer && <div className="agent-answer"><div className="agent-answer-heading"><div><strong>Model response</strong><span className="agent-answer-model">{model} · local</span></div><div className="agent-answer-tools">{lastInference && !running && <InferenceMeter metrics={lastInference} />}<button className="agent-copy-output" onClick={copyAnswer} aria-label="Copy Agent output"><AgentIcon name="copy" /> Copy output</button></div></div>{showWalkthrough && <WalkthroughProgress answer={answer} running={running} workStatus={workStatus} />}<div className="agent-answer-live" aria-live={running ? 'off' : 'polite'}><MathContent className="agent-answer-content" content={answer} /></div>{copyStatus && <p className="agent-copy-status" role="status">{copyStatus}</p>}</div>}
@@ -187,8 +200,8 @@ export default function AgentPage({ inferenceHistory, onInference, onOpenScratch
       </div>
 
       <section className="agent-labs">
-        <div className="agent-section-heading"><div><p className="eyebrow">INTERACTIVE MATH TOOLS</p><h2>Try the math yourself</h2></div><button className="text-link" onClick={() => onOpenScratch('AI Performance workbench: I am exploring a calculus or matrix example.')}>Open scratch pad <AgentIcon name="pencil" /></button></div>
-        <div className="agent-lab-grid"><CalculusLab /><MatrixLab /></div>
+        <div className="agent-section-heading"><div><p className="eyebrow">BENCH TOOLS</p><h2>Try the physics yourself</h2></div><button className="text-link" onClick={() => onOpenScratch('AI Performance workbench: I am working out a voltage divider or LED resistor calculation.')}>Open scratch pad <AgentIcon name="pencil" /></button></div>
+        <div className="agent-lab-grid"><DividerLab /><LedLab /></div>
       </section>
     </div>
   )
@@ -214,18 +227,24 @@ function InferenceMeter({ metrics }) {
   </div>
 }
 
-function CalculusLab() {
-  const [operation, setOperation] = useState('Derivatives')
-  const [coefficient, setCoefficient] = useState('3')
-  const [power, setPower] = useState('2')
+const fmt = (value, digits = 3) => {
+  if (!Number.isFinite(value)) return '—'
+  const abs = Math.abs(value)
+  if (abs !== 0 && (abs >= 10000 || abs < 0.01)) return value.toExponential(2)
+  return String(Number(value.toPrecision(digits)))
+}
+
+function DividerLab() {
+  const [vin, setVin] = useState('12')
+  const [r1, setR1] = useState('1000')
+  const [r2, setR2] = useState('2000')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
 
   function calculate(event) {
     event.preventDefault()
     try {
-      const input = `${coefficient}x^${power}`
-      setResult(solveMathInput(operation, input))
+      setResult(voltageDivider({ vin, r1, r2 }))
       setError('')
     } catch (calculationError) {
       setResult(null)
@@ -233,27 +252,27 @@ function CalculusLab() {
     }
   }
 
-  return <section className="math-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">ƒ′</span><div><p className="eyebrow">CALCULUS PLAYGROUND</p><h3>Power rule explorer</h3></div></div><p className="math-lab-description">Change the coefficient and exponent, then calculate a derivative or integral.</p><form className="calculus-controls" onSubmit={calculate}><label>Coefficient<input type="number" value={coefficient} onChange={(event) => setCoefficient(event.target.value)} step="any" /></label><span className="calculus-times">× x</span><label>Power<input type="number" value={power} onChange={(event) => setPower(event.target.value)} min="0" max="12" step="1" /></label><select aria-label="Calculus operation" value={operation} onChange={(event) => setOperation(event.target.value)}><option>Derivatives</option><option>Integrals</option></select><button className="button button-primary" type="submit">Calculate</button></form>{error && <p className="solver-error">{error}</p>}{result && <div className="math-lab-result"><MathDisplay value={result.answer} /><MathContent className="math-lab-steps" content={result.steps.join('\n')} /></div>}</section>
+  const lines = result ? [
+    `V_{out}=V_{in}\\frac{R_2}{R_1+R_2}=${fmt(result.vout)}\\ \\mathrm{V}`,
+    `I=\\frac{V_{in}}{R_1+R_2}=${fmt(result.current * 1000)}\\ \\mathrm{mA}`,
+    `P_{R_1}=${fmt(result.powerR1 * 1000)}\\ \\mathrm{mW}, \\quad P_{R_2}=${fmt(result.powerR2 * 1000)}\\ \\mathrm{mW}`,
+  ] : []
+
+  return <section className="math-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">V÷</span><div><p className="eyebrow">BENCH TOOL</p><h3>Voltage divider</h3></div></div><p className="math-lab-description">Two series resistors splitting a supply — the circuit behind potentiometers and sensor biasing.</p><form className="calculus-controls" onSubmit={calculate}><label>V<sub>in</sub> (V)<input type="number" value={vin} onChange={(event) => setVin(event.target.value)} step="any" /></label><label>R₁ (Ω)<input type="number" value={r1} onChange={(event) => setR1(event.target.value)} step="any" min="0" /></label><label>R₂ (Ω)<input type="number" value={r2} onChange={(event) => setR2(event.target.value)} step="any" min="0" /></label><button className="button button-primary" type="submit">Calculate</button></form>{error && <p className="solver-error">{error}</p>}{result && <div className="math-lab-result">{lines.map((latex) => <MathDisplay key={latex} latex={latex} />)}</div>}</section>
 }
 
-function MatrixLab() {
-  const [first, setFirst] = useState([1, 2, 3, 4])
-  const [second, setSecond] = useState([5, 6, 7, 8])
-  const [operation, setOperation] = useState('add')
+function LedLab() {
+  const [supply, setSupply] = useState('9')
+  const [ledId, setLedId] = useState('red')
+  const [current, setCurrent] = useState('20')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
-
-  function updateMatrix(setMatrix, values, index, value) {
-    setMatrix(values.map((current, currentIndex) => currentIndex === index ? value : current))
-  }
 
   function calculate(event) {
     event.preventDefault()
     try {
-      const output = operation === 'determinant'
-        ? { scalar: determinant2x2(first) }
-        : { matrix: operation === 'add' ? addMatrices(first, second) : multiplyMatrices(first, second) }
-      setResult(output)
+      const led = LED_PRESETS.find((item) => item.id === ledId) || LED_PRESETS[0]
+      setResult({ ...ledResistor({ supply, forwardVoltage: led.forwardVoltage, currentMa: current }), vf: led.forwardVoltage })
       setError('')
     } catch (calculationError) {
       setResult(null)
@@ -261,10 +280,11 @@ function MatrixLab() {
     }
   }
 
-  return <section className="math-lab-card matrix-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">A²</span><div><p className="eyebrow">MATRIX PLAYGROUND</p><h3>2 × 2 matrix calculator</h3></div></div><p className="math-lab-description">Edit two matrices and explore addition, multiplication, or a determinant.</p><form onSubmit={calculate}><div className="matrix-inputs"><MatrixInputs label="Matrix A" values={first} onChange={(index, value) => updateMatrix(setFirst, first, index, value)} /><MatrixInputs label="Matrix B" values={second} onChange={(index, value) => updateMatrix(setSecond, second, index, value)} /></div><div className="matrix-actions"><select aria-label="Matrix operation" value={operation} onChange={(event) => setOperation(event.target.value)}><option value="add">A + B</option><option value="multiply">A × B</option><option value="determinant">det(A)</option></select><button className="button button-primary" type="submit">Calculate</button></div></form>{error && <p className="solver-error">{error}</p>}{result && <div className="matrix-result"><p className="eyebrow">RESULT</p>{result.matrix ? <MathDisplay latex={formatMatrixLatex(result.matrix)} /> : <MathDisplay latex={`\\det(A) = ${result.scalar}`} />}</div>}</section>
-}
+  const lines = result ? [
+    `R_{min}=\\frac{V_s-V_f}{I}=\\frac{${fmt(Number(supply))}-${result.vf}}{${fmt(Number(current) / 1000)}}=${fmt(result.requiredR)}\\ \\Omega`,
+    `R_{E12}=${fmt(result.standardR)}\\ \\Omega \\Rightarrow I_{\\mathrm{actual}}=${fmt(result.actualCurrentMa)}\\ \\mathrm{mA}`,
+    `P_{\\mathrm{resistor}}=${fmt(result.resistorPower * 1000)}\\ \\mathrm{mW} \\Rightarrow \\text{use } \\geq ${fmt(result.rating)}\\ \\mathrm{W}`,
+  ] : []
 
-function MatrixInputs({ label, values, onChange }) {
-  const symbol = label.endsWith('A') ? 'a' : 'b'
-  return <fieldset className="matrix-input-group"><legend>{label}</legend><div className="matrix-input-grid">{values.map((value, index) => <label key={index} className="matrix-input-field"><span className="sr-only">{label} row {Math.floor(index / 2) + 1}, column {index % 2 + 1}</span><span aria-hidden="true">{symbol}<sub>{Math.floor(index / 2) + 1}{index % 2 + 1}</sub></span><input type="number" value={value} onChange={(event) => onChange(index, event.target.value)} step="any" /></label>)}</div></fieldset>
+  return <section className="math-lab-card"><div className="math-lab-heading"><span className="math-lab-symbol">ΔV</span><div><p className="eyebrow">BENCH TOOL</p><h3>LED series resistor</h3></div></div><p className="math-lab-description">Size the current-limiting resistor for an LED — a real forward-bias problem from the diode chapter.</p><form className="calculus-controls" onSubmit={calculate}><label>Supply (V)<input type="number" value={supply} onChange={(event) => setSupply(event.target.value)} step="any" min="0" /></label><label>LED<select value={ledId} onChange={(event) => setLedId(event.target.value)}>{LED_PRESETS.map((led) => <option key={led.id} value={led.id}>{led.name} · V_f = {led.forwardVoltage} V</option>)}</select></label><label>Current (mA)<input type="number" value={current} onChange={(event) => setCurrent(event.target.value)} step="any" min="0" /></label><button className="button button-primary" type="submit">Calculate</button></form>{error && <p className="solver-error">{error}</p>}{result && <div className="math-lab-result">{lines.map((latex) => <MathDisplay key={latex} latex={latex} />)}</div>}</section>
 }

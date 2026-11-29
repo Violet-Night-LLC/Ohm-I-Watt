@@ -56,3 +56,5 @@
   .agent-walkthrough ol{gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.agent-stream-indicator.active{animation:none}}
+.agent-stop{border-color:#7a1f1f!important;color:#ff8a8a!important}
+.agent-stop:hover{background:#2a0f0f!important;border-color:#c0392b!important}
