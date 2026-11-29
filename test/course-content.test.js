@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const data = JSON.parse(readFileSync(new URL('../src/data/electra_data.json', import.meta.url), 'utf8'))
+const data = JSON.parse(readFileSync(new URL('../src/data/ohmiwatt_data.json', import.meta.url), 'utf8'))
 const COURSE_CHAPTERS = data.courseChapters
 
 test('coursebook chapters form a complete reading-to-practice path', () => {

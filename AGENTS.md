@@ -1,15 +1,16 @@
-# ElectraLab project notes
+# Ohm I Watt! project notes
 
 - Offline-first React app built with Vite, adapted from the CalcuLust codebase. NCERT Physics Class 12: Unit 3 (Current Electricity) and Unit 14 (Semiconductors).
-- Learning history is stored in the browser under `electralab-progress`; the solver uses a local deterministic physics engine in `src/math.js` (8 skills: Ohm's Law, Power, Series/Parallel, Drift Velocity, Carrier Concentration, Diode Equation, BJT Gains, JFET/MOSFET).
+- Learning history is stored in the browser under `ohmiwatt-progress`; the solver uses a local deterministic physics engine in `src/math.js` (8 skills: Ohm's Law, Power, Series/Parallel, Drift Velocity, Carrier Concentration, Diode Equation, BJT Gains, JFET/MOSFET).
+- The app was renamed from ElectraLab; `src/storage-migration.js` runs before render and copies any legacy `electralab-*` keys to `ohmiwatt-*`. Admin imports also accept `app: 'electralab'` backups and rewrite their keys.
 - Applied physics scenarios are generated locally for Circuit Analysis, Semiconductor Devices, and Electronic Design (`createAppliedProblem` returns `skill: 'Applied Physics'`).
-- All offline content lives in `src/data/electra_data.json` (`courseChapters`, `vocabulary`, `solverSkills`, `quizTopics`, `appliedFields`); `practice.value` fields must reference real solver skill names.
+- All offline content lives in `src/data/ohmiwatt_data.json` (`courseChapters`, `vocabulary`, `solverSkills`, `quizTopics`, `appliedFields`); `practice.value` fields must reference real solver skill names.
 - UI theme is Nvidia-inspired neon green (`#76B900`) on black; base layout styles in `src/styles.css` are recolored by `dark-theme.css`, `brand-theme.css`, `brand-accent-overrides.css`, and `background-gradients.css`.
 - Run `npm run dev` for the Vite app and local Ollama API together; Vite opens the browser. `npm test` runs the unit/API checks and `npm run build` makes a production build. `npm start` builds and opens the production app; `npm run start:server` serves it without opening a browser.
 - The development API runs with Node watch mode so server telemetry changes are picked up without leaving an old API process running.
 - The local tutor API forwards requests only to an Ollama instance bound to localhost; `OLLAMA_URL` can select a different localhost port.
 - Ollama models are discovered from the local tags endpoint, with embedding-only models excluded from the chat picker.
-- Scratch-pad drawings and notes are stored in browser local storage (`electralab-scratchpad`) and are not sent to Ollama; only explicitly shared typed context is included in tutoring requests.
+- Scratch-pad drawings and notes are stored in browser local storage (`ohmiwatt-scratchpad`) and are not sent to Ollama; only explicitly shared typed context is included in tutoring requests.
 - Applied-physics and quiz help actions pass the active question as context and preserve the learner's in-progress session while they visit the tutor or scratch pad.
 - The production service worker caches the app shell and same-origin assets for offline use.
 - Mathematical expressions use locally bundled KaTeX fonts and rendering; keep math content in TeX notation so exponents, fractions, and units typeset consistently offline.
@@ -17,12 +18,12 @@
 - Scratch pad is available as a standalone page and a reusable modal; both persist the same local drawing and notes data.
 - The AI Performance tab reads local Ollama runtime metrics from `/api/ollama/metrics`; inference records include prompt/output tokens, timings, and generation tokens per second.
 - Agent availability follows `/api/ollama/status` (the same installed-model health check as Tutor); failures from optional `/api/ollama/metrics` telemetry must not mark a healthy Ollama instance offline.
-- Inference history is stored locally in `electralab-inference-history`; tutor conversations themselves are not persisted.
+- Inference history is stored locally in `ohmiwatt-inference-history`; tutor conversations themselves are not persisted.
 - Tutor turns stream from `/api/agent/stream`; Stop and conversation rewind abort the local inference, while revising a prompt removes all later turns from the in-memory chat.
 - If an older local API responds without inference metrics, the UI shows an explicitly approximate client-side tokens-per-second estimate until the API is restarted.
 - Matrix operations live in the pure helpers in `src/matrix.js` and should remain independently testable.
-- Reading progress is stored locally under `electralab-course-progress`.
+- Reading progress is stored locally under `ohmiwatt-course-progress`.
 - The Chip Lab top-level page (`src/ChipDesignLab.jsx`, lazy-loaded, styles in `src/chip-lab.css`) is a fully offline interactive: die explorer, CPU/GPU datapath animation, and a design sandbox. Its content and physics constants live in `src/data/chipDesign.js`; sandbox numbers are intentionally approximate and labelled as such.
 - The Circuit Lab top-level page (`src/CircuitLab.jsx`, lazy-loaded, styles in `src/circuit-lab.css`) animates electron/hole flow along a live circuit schematic; adjustable physics (emf, internal resistance, wire resistivity/length/cross-section, load) feeds the pure model in `src/circuitModel.js`, which must remain independently testable (see `test/circuit-model.test.js`). Carrier animation speed is log-scaled from real drift velocity, not literal speed.
 - Universal search (`src/UniversalSearch.jsx`, topbar utility button) is an independent command-palette modal: local search index over pages/skills/quizzes/fields/chapters/terms, plus its own streaming assistant chat and glossary lookup. Its messages never touch the tutor page state.
-- The Admin page (`src/AdminPage.jsx`, `src/admin.css`, helpers in `src/adminTools.js`) handles export/import of all `electralab-*` localStorage keys, per-key storage usage, user settings, and danger-zone resets. Settings live in `electralab-settings` (`speechRate`, `reduceMotion`); the model preference stays in `electralab-ollama-model`. `settingsWithDefaults` clamps merges; `reduce-motion` is applied as an `html` class.
+- The Admin page (`src/AdminPage.jsx`, `src/admin.css`, helpers in `src/adminTools.js`) handles export/import of all `ohmiwatt-*` localStorage keys, per-key storage usage, user settings, and danger-zone resets. Settings live in `ohmiwatt-settings` (`speechRate`, `reduceMotion`); the model preference stays in `ohmiwatt-ollama-model`. `settingsWithDefaults` clamps merges; `reduce-motion` is applied as an `html` class.

@@ -6,6 +6,7 @@ import '@fontsource/atkinson-hyperlegible-next/latin-500.css'
 import '@fontsource/atkinson-hyperlegible-next/latin-600.css'
 import '@fontsource/atkinson-hyperlegible-next/latin-700.css'
 import App from './App.jsx'
+import { migrateStorageKeys } from './storage-migration.js'
 import './styles.css'
 import './dark-theme.css'
 import './accessibility.css'
@@ -21,6 +22,8 @@ import './chip-lab.css'
 import './universal-search.css'
 import './admin.css'
 import './circuit-lab.css'
+
+migrateStorageKeys()
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

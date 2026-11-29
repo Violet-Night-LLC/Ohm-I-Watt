@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import katex from 'katex'
 
-const data = JSON.parse(readFileSync(new URL('../src/data/electra_data.json', import.meta.url), 'utf8'))
+const data = JSON.parse(readFileSync(new URL('../src/data/ohmiwatt_data.json', import.meta.url), 'utf8'))
 const VOCABULARY = data.vocabulary
 
 test('vocabulary entries include pronunciation, meaning, and a valid worked example', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import MathNotationPicker from './MathNotationPicker.jsx'
 
-const STORAGE_KEY = 'electralab-scratchpad'
+const STORAGE_KEY = 'ohmiwatt-scratchpad'
 const COLORS = ['#f0f0f2', '#76B900', '#A6FF00', '#4C8C00', '#9E9E9E']
 
 function loadScratchPad() {
@@ -375,7 +375,7 @@ export default function ScratchPad({ context = '', returnPage, onBack, onAskTuto
     const canvas = canvasRef.current
     if (!canvas) return
     const link = document.createElement('a')
-    link.download = 'electralab-scratch-pad.png'
+    link.download = 'ohmiwatt-scratch-pad.png'
     link.href = canvas.toDataURL('image/png')
     link.click()
   }
@@ -384,7 +384,7 @@ export default function ScratchPad({ context = '', returnPage, onBack, onAskTuto
     const file = new Blob([notes], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(file)
     const link = document.createElement('a')
-    link.download = 'electralab-scratch-notes.txt'
+    link.download = 'ohmiwatt-scratch-notes.txt'
     link.href = url
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)

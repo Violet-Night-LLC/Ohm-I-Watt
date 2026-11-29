@@ -120,7 +120,7 @@ function DieExplorer({ onAskTutor }) {
             </g>
           ))}
           <text x="360" y="70" textAnchor="middle" className="chip-package-label">PACKAGE</text>
-          <text x="360" y="398" textAnchor="middle" className="chip-package-label">ELECTRALAB · DIE 001</text>
+          <text x="360" y="398" textAnchor="middle" className="chip-package-label">OHM I WATT · DIE 001</text>
         </svg>
       </section>
       <aside className="chip-spec-stack">

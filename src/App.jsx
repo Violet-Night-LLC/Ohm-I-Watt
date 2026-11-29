@@ -8,9 +8,9 @@ import ScratchPad from './ScratchPad.jsx'
 import MathNotationPicker from './MathNotationPicker.jsx'
 import CalculatorPage from './CalculatorPage.jsx'
 
-async function loadElectraData() {
+async function loadOhmiwattData() {
   try {
-    const response = await fetch('/src/data/electra_data.json')
+    const response = await fetch('/src/data/ohmiwatt_data.json')
     if (response.ok) return response.json()
   } catch {
     // Fallback to embedded data if fetch fails
@@ -87,7 +87,7 @@ const initialProgress = { records: [] }
 
 function loadProgress() {
   try {
-    const saved = JSON.parse(localStorage.getItem('electralab-progress'))
+    const saved = JSON.parse(localStorage.getItem('ohmiwatt-progress'))
     return saved && Array.isArray(saved.records) ? { ...initialProgress, ...saved } : initialProgress
   } catch {
     return initialProgress
@@ -104,7 +104,7 @@ function loadSettings() {
 
 function loadInferenceHistory() {
   try {
-    const history = JSON.parse(localStorage.getItem('electralab-inference-history'))
+    const history = JSON.parse(localStorage.getItem('ohmiwatt-inference-history'))
     return Array.isArray(history) ? history.slice(0, 30) : []
   } catch {
     return []
@@ -141,7 +141,7 @@ function Icon({ name, size = 18 }) {
 }
 
 function App() {
-  const [electraData, setElectraData] = useState(null)
+  const [ohmiwattData, setOhmiwattData] = useState(null)
   const [page, setPage] = useState('overview')
   const [progress, setProgress] = useState(loadProgress)
   const [skill, setSkill] = useState("Ohm's Law")
@@ -177,14 +177,14 @@ function App() {
   const searchUtilityRef = useRef(null)
 
   useEffect(() => {
-    loadElectraData().then((data) => {
-      if (data) setElectraData(data)
+    loadOhmiwattData().then((data) => {
+      if (data) setOhmiwattData(data)
     })
   }, [])
 
   useEffect(() => {
     try {
-      localStorage.setItem('electralab-progress', JSON.stringify(progress))
+      localStorage.setItem('ohmiwatt-progress', JSON.stringify(progress))
     } catch {
       setVoiceMessage('Progress could not be saved in this browser.')
     }
@@ -192,7 +192,7 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('electralab-inference-history', JSON.stringify(inferenceHistory))
+      localStorage.setItem('ohmiwatt-inference-history', JSON.stringify(inferenceHistory))
     } catch {
       // Keep the running session usable if browser storage is full.
     }
@@ -249,10 +249,10 @@ function App() {
     }
   }, [searchModalOpen])
 
-  const NAV_ITEMS = electraData?.navItems || FALLBACK_NAV_ITEMS
-  const SKILLS = electraData?.solverSkills || FALLBACK_SKILLS
-  const QUIZ_TOPICS = electraData?.quizTopics || FALLBACK_QUIZ_TOPICS
-  const APPLIED_FIELDS = electraData?.appliedFields || FALLBACK_APPLIED_FIELDS
+  const NAV_ITEMS = ohmiwattData?.navItems || FALLBACK_NAV_ITEMS
+  const SKILLS = ohmiwattData?.solverSkills || FALLBACK_SKILLS
+  const QUIZ_TOPICS = ohmiwattData?.quizTopics || FALLBACK_QUIZ_TOPICS
+  const APPLIED_FIELDS = ohmiwattData?.appliedFields || FALLBACK_APPLIED_FIELDS
 
   const SEARCH_INDEX = useMemo(() => {
     const items = NAV_ITEMS.map((nav) => ({ kind: 'page', id: nav.id, title: nav.label, detail: 'Open the page', keywords: `${nav.id} navigate go` }))
@@ -262,10 +262,10 @@ function App() {
     }
     for (const q of QUIZ_TOPICS) items.push({ kind: 'quiz', name: q.name, skill: q.skill, title: `${q.name} quiz`, detail: `${q.questions} questions · ${q.time}`, keywords: 'quiz test check knowledge' })
     for (const f of APPLIED_FIELDS) items.push({ kind: 'field', name: f.name, title: `The Lab: ${f.name}`, detail: f.detail, keywords: 'lab applied scenario design' })
-    for (const c of electraData?.courseChapters || []) items.push({ kind: 'chapter', id: c.id, title: c.title, detail: c.unit, keywords: 'coursebook chapter read theory' })
-    for (const v of electraData?.vocabulary || []) items.push({ kind: 'vocab', id: v.id, title: v.title, detail: v.meaning.slice(0, 90), keywords: 'vocabulary term definition ' + v.say })
+    for (const c of ohmiwattData?.courseChapters || []) items.push({ kind: 'chapter', id: c.id, title: c.title, detail: c.unit, keywords: 'coursebook chapter read theory' })
+    for (const v of ohmiwattData?.vocabulary || []) items.push({ kind: 'vocab', id: v.id, title: v.title, detail: v.meaning.slice(0, 90), keywords: 'vocabulary term definition ' + v.say })
     return items
-  }, [NAV_ITEMS, SKILLS, QUIZ_TOPICS, APPLIED_FIELDS, electraData])
+  }, [NAV_ITEMS, SKILLS, QUIZ_TOPICS, APPLIED_FIELDS, ohmiwattData])
 
   const records = progress.records
   const practiceRecords = records.filter((record) => record.source !== 'solver')
@@ -529,8 +529,8 @@ function App() {
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
-        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('overview') }} aria-label="ElectraLab home">
-          <span className="brand-mark">e<span>.</span></span><span className="brand-name">electra<span>lab</span></span>
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('overview') }} aria-label="Ohm I Watt! home">
+          <span className="brand-mark">Ω<span>!</span></span><span className="brand-name">ohm i <span className="brand-notation">watt!</span></span>
         </a>
         <div className="sidebar-label">LEARN</div>
         <nav className="main-nav" aria-label="Main navigation">
@@ -546,7 +546,7 @@ function App() {
       <main className="main-area">
         <header className="topbar">
           <button className="mobile-menu" aria-label="Open menu" onClick={() => setMobileNavOpen(true)}><Icon name="menu" /></button>
-          <div className="breadcrumb">ElectraLab <span>/</span> <strong>{pageLabel(page)}</strong></div>
+          <div className="breadcrumb">Ohm I Watt! <span>/</span> <strong>{pageLabel(page)}</strong></div>
           <div className="topbar-right"><button ref={scratchUtilityRef} className="scratch-utility-trigger" onClick={() => openScratchModal()} disabled={page === 'scratch'} aria-label="Open scratch pad utility"><Icon name="pencil" size={15} /><span>Scratch pad</span></button><button ref={calculatorUtilityRef} className="scratch-utility-trigger calculator-utility-trigger" onClick={openCalculatorModal} disabled={page === 'calculator'} aria-label="Open calculator utility"><Icon name="calculator" size={15} /><span>Calculator</span></button><button ref={searchUtilityRef} className="scratch-utility-trigger search-utility-trigger" onClick={() => openSearchModal()} aria-label="Open universal search"><Icon name="search" size={15} /><span>Search</span></button><span className="streak-pill"><span>✳</span> {streak} day streak</span><span className="topbar-divider" /><span className="topbar-date">{new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date())}</span></div>
         </header>
         <div className="page-content">
@@ -748,7 +748,7 @@ function InferenceMeter({ metrics }) {
 function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, onInference, copiedMessage, copyError, onCopy }) {
   const [connection, setConnection] = useState('checking')
   const [models, setModels] = useState([])
-  const [model, setModel] = useState(() => localStorage.getItem('electralab-ollama-model') || '')
+  const [model, setModel] = useState(() => localStorage.getItem('ohmiwatt-ollama-model') || '')
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const draftTextareaRef = useRef(null)
@@ -783,7 +783,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   }, [initialContext])
 
   useEffect(() => {
-    if (model) localStorage.setItem('electralab-ollama-model', model)
+    if (model) localStorage.setItem('ohmiwatt-ollama-model', model)
   }, [model])
 
   useEffect(() => {
@@ -902,11 +902,11 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
       <div className="page-title-row"><div><button className="back-link tutor-back" onClick={onBack}>← Back to {pageLabel(returnPage)}</button><p className="eyebrow">YOUR PRIVATE, LOCAL PHYSICS GUIDE</p><h1>Let’s figure it <em>out together.</em></h1><p className="page-description">Ask for a hint, a clearer explanation, or another way to think about the problem.</p></div><span className={`level-chip tutor-connection ${connection}`}><span className="tutor-connection-dot" />{connection === 'connected' ? 'Ollama connected' : connection === 'checking' ? 'Checking Ollama' : 'Ollama not connected'}</span></div>
       <div className="tutor-layout">
         <section className="tutor-chat-card">
-          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>ElectraLab tutor</strong><span>{ready ? `Running locally with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No local models found</option>}</select></div></header>
+          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>Ohm I Watt! tutor</strong><span>{ready ? `Running locally with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No local models found</option>}</select></div></header>
           <div className="tutor-transcript" aria-live="polite" aria-label="Tutoring conversation">
             {!messages.length && <div className="tutor-welcome"><span className="tutor-welcome-mark">Ω</span><p className="eyebrow">{ready ? 'READY WHEN YOU ARE' : 'LOCAL TUTORING'}</p><h2>{ready ? 'What are you working through?' : connection === 'checking' ? 'Checking for your local model…' : 'Your tutor runs with Ollama.'}</h2><p>{ready ? 'I can offer a hint first, explain a step, or help connect the physics to a circuit or semiconductor problem.' : 'Start Ollama and install a model on this device to enable private, in-app guidance.'}</p>{!ready && <div className="tutor-setup"><span>1</span><p>Start the Ollama app or service.</p><span>2</span><p>Install a model, for example <code>ollama pull qwen2.5:3b</code>.</p><span>3</span><p>Refresh this connection to begin.</p></div>}</div>}
-            {messages.map((message, index) => <article className={`tutor-message ${message.role}${message.interrupted ? ' interrupted' : ''}`} key={`${message.role}-${index}`}><div className="tutor-message-head"><span className="tutor-message-label">{message.role === 'assistant' ? `ELECTRALAB TUTOR${message.interrupted ? ' · STOPPED' : ''}` : 'YOU'}</span><div className="tutor-message-actions">{message.role === 'user' && <button className="tutor-message-action" type="button" title="Edit this prompt and remove all later turns" aria-label="Revise this prompt and remove later turns" onClick={() => reviseMessage(index)}>Revise</button>}{message.role === 'assistant' && <button className="tutor-copy-button" onClick={() => onCopy(message.content, index)} aria-label={copiedMessage === index ? 'Tutor response copied' : 'Copy tutor response'}><Icon name={copiedMessage === index ? 'check' : 'copy'} size={13} />{copiedMessage === index ? 'Copied' : 'Copy'}</button>}</div></div><MathContent className="tutor-message-content" content={message.role === 'user' ? prepareMathPreviewContent(message.content) : message.content} />{message.interrupted && <p className="tutor-interrupted-note">Partial response; generation was stopped.</p>}{message.metrics && <InferenceMeter metrics={message.metrics} />}</article>)}
-            {sending && (streamingAnswer ? <article className="tutor-message assistant tutor-streaming"><span className="tutor-message-label">ELECTRALAB TUTOR · GENERATING</span><MathContent className="tutor-message-content" content={streamingAnswer} /></article> : <article className="tutor-message assistant tutor-thinking"><span className="tutor-message-label">ELECTRALAB TUTOR</span><p><span /><span /><span /> Thinking through it…</p></article>)}
+            {messages.map((message, index) => <article className={`tutor-message ${message.role}${message.interrupted ? ' interrupted' : ''}`} key={`${message.role}-${index}`}><div className="tutor-message-head"><span className="tutor-message-label">{message.role === 'assistant' ? `OHM I WATT! TUTOR${message.interrupted ? ' · STOPPED' : ''}` : 'YOU'}</span><div className="tutor-message-actions">{message.role === 'user' && <button className="tutor-message-action" type="button" title="Edit this prompt and remove all later turns" aria-label="Revise this prompt and remove later turns" onClick={() => reviseMessage(index)}>Revise</button>}{message.role === 'assistant' && <button className="tutor-copy-button" onClick={() => onCopy(message.content, index)} aria-label={copiedMessage === index ? 'Tutor response copied' : 'Copy tutor response'}><Icon name={copiedMessage === index ? 'check' : 'copy'} size={13} />{copiedMessage === index ? 'Copied' : 'Copy'}</button>}</div></div><MathContent className="tutor-message-content" content={message.role === 'user' ? prepareMathPreviewContent(message.content) : message.content} />{message.interrupted && <p className="tutor-interrupted-note">Partial response; generation was stopped.</p>}{message.metrics && <InferenceMeter metrics={message.metrics} />}</article>)}
+            {sending && (streamingAnswer ? <article className="tutor-message assistant tutor-streaming"><span className="tutor-message-label">OHM I WATT! TUTOR · GENERATING</span><MathContent className="tutor-message-content" content={streamingAnswer} /></article> : <article className="tutor-message assistant tutor-thinking"><span className="tutor-message-label">OHM I WATT! TUTOR</span><p><span /><span /><span /> Thinking through it…</p></article>)}
             {stoppedNotice && <p className="tutor-stopped-notice" role="status">{stoppedNotice}</p>}
             <div ref={messageEndRef} />
           </div>
@@ -924,7 +924,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
             <div className="tutor-composer-bottom"><span>{sending ? `Generating with ${model} · stop to switch models` : ready ? `Private local session · ${draft.length}/4,000` : 'No cloud tutor fallback is used'}</span>{sending ? <button className="button tutor-stop-button" type="button" aria-label="Stop the current tutor response" onClick={stopGeneration}>Stop</button> : <button className="button button-primary" type="submit" disabled={!ready || !draft.trim()}>Ask tutor <Icon name="arrow" size={15} /></button>}</div>
           </form>
         </section>
-        <aside className="tutor-aside"><section className="coach-card"><span className="coach-orb"><Icon name="lock" size={15} /></span><p className="eyebrow">LOCAL BY DESIGN</p><h2>Your tutor stays<br />on your machine.</h2><p>ElectraLab sends your question to the Ollama service on this device. It does not use a hosted AI or save chat messages to your learning history.</p><p className="tutor-caveat">AI explanations can make mistakes. Check the reasoning, units, and sign against your worked solution.</p></section><section className="tutor-scratch-card"><span className="tutor-scratch-mark"><Icon name="pencil" size={16} /></span><div><p className="eyebrow">WORK IT OUT</p><strong>Scratch alongside your tutor</strong><span>Draw a circuit diagram or keep your steps nearby.</span></div><button className="button button-subtle" onClick={() => onOpenScratch(context)}><Icon name="arrow" size={14} /> Open</button></section><section className="tutor-hints"><p className="eyebrow">A FEW WAYS TO START</p>{['Can you give me a hint, not the answer?', 'Why is the depletion region wider in reverse bias?', 'How does drift velocity relate to current?'].map((question) => <button key={question} onClick={() => setDraft(question)} disabled={!ready}>{question}<Icon name="arrow" size={14} /></button>)}</section><button className="button button-subtle tutor-refresh" onClick={refreshConnection} disabled={connection === 'checking'}><Icon name="bolt" size={15} /> {connection === 'checking' ? 'Checking…' : 'Check Ollama connection'}</button></aside>
+        <aside className="tutor-aside"><section className="coach-card"><span className="coach-orb"><Icon name="lock" size={15} /></span><p className="eyebrow">LOCAL BY DESIGN</p><h2>Your tutor stays<br />on your machine.</h2><p>Ohm I Watt! sends your question to the Ollama service on this device. It does not use a hosted AI or save chat messages to your learning history.</p><p className="tutor-caveat">AI explanations can make mistakes. Check the reasoning, units, and sign against your worked solution.</p></section><section className="tutor-scratch-card"><span className="tutor-scratch-mark"><Icon name="pencil" size={16} /></span><div><p className="eyebrow">WORK IT OUT</p><strong>Scratch alongside your tutor</strong><span>Draw a circuit diagram or keep your steps nearby.</span></div><button className="button button-subtle" onClick={() => onOpenScratch(context)}><Icon name="arrow" size={14} /> Open</button></section><section className="tutor-hints"><p className="eyebrow">A FEW WAYS TO START</p>{['Can you give me a hint, not the answer?', 'Why is the depletion region wider in reverse bias?', 'How does drift velocity relate to current?'].map((question) => <button key={question} onClick={() => setDraft(question)} disabled={!ready}>{question}<Icon name="arrow" size={14} /></button>)}</section><button className="button button-subtle tutor-refresh" onClick={refreshConnection} disabled={connection === 'checking'}><Icon name="bolt" size={15} /> {connection === 'checking' ? 'Checking…' : 'Check Ollama connection'}</button></aside>
       </div>
     </div>
   )
@@ -986,7 +986,7 @@ function PracticePage({ skill, records, setSkill, problem, selected, setSelected
 
 function QuizPage({ quiz, quizIndex, quizAnswers, skill, problem, selected, setSelected, onStart, onNext, onAskTutor, onOpenScratch, quizTopics }) {
   if (!quiz) {
-    return <div className="quiz-page"><div className="page-title-row"><div><p className="eyebrow">LOW-PRESSURE CHECK-IN</p><h1>Practice what <em>you know.</em></h1><p className="page-description">Short quizzes, no timers, and no judgment. Just a way to notice how far you’ve come.</p></div></div><div className="quiz-grid">{quizTopics.map((item) => <article className="quiz-topic-card" key={item.name}><span className={`skill-icon ${item.tone}`}>{item.icon}</span><span className="quiz-duration"><Icon name="clock" size={14} /> {item.time}</span><h2>{item.name}</h2><p>{item.questions} questions to help it all settle in.</p><button className="button button-secondary" onClick={() => onStart(item.skill, true)}>Start a little quiz <Icon name="arrow" size={15} /></button></article>)}</div><HelpTools title="Want a little help before you begin?" description="Ask for a concept refresher or open a page to work things out." context="I am preparing for an ElectraLab physics quiz. Help me review a concept with a hint-first explanation." onAskTutor={onAskTutor} onOpenScratch={onOpenScratch} /><section className="quiz-reassurance"><span>✳</span><p><strong>It’s about learning, not scoring.</strong> Take a breath, take your time, and remember: every answer teaches you something.</p></section></div>
+    return <div className="quiz-page"><div className="page-title-row"><div><p className="eyebrow">LOW-PRESSURE CHECK-IN</p><h1>Practice what <em>you know.</em></h1><p className="page-description">Short quizzes, no timers, and no judgment. Just a way to notice how far you’ve come.</p></div></div><div className="quiz-grid">{quizTopics.map((item) => <article className="quiz-topic-card" key={item.name}><span className={`skill-icon ${item.tone}`}>{item.icon}</span><span className="quiz-duration"><Icon name="clock" size={14} /> {item.time}</span><h2>{item.name}</h2><p>{item.questions} questions to help it all settle in.</p><button className="button button-secondary" onClick={() => onStart(item.skill, true)}>Start a little quiz <Icon name="arrow" size={15} /></button></article>)}</div><HelpTools title="Want a little help before you begin?" description="Ask for a concept refresher or open a page to work things out." context="I am preparing for an Ohm I Watt! physics quiz. Help me review a concept with a hint-first explanation." onAskTutor={onAskTutor} onOpenScratch={onOpenScratch} /><section className="quiz-reassurance"><span>✳</span><p><strong>It’s about learning, not scoring.</strong> Take a breath, take your time, and remember: every answer teaches you something.</p></section></div>
   }
 
   if (quiz.complete) {

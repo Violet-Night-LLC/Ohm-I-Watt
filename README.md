@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="./public/electralab-logo.svg" alt="ElectraLab logo" width="520" />
+  <img src="./public/ohmiwatt-logo.svg" alt="Ohm I Watt! logo" width="520" />
 </p>
 
 <h1 align="center">Physics you can make sense of.</h1>
 
 <p align="center">
-  <strong>ElectraLab</strong> is an offline-first physics learning workspace for NCERT Class 12 — Unit 3 (Current Electricity) and Unit 14 (Semiconductor Electronics) — built for reading, reasoning, calculating, and practicing.
+  <strong>Ohm I Watt!</strong> is an offline-first physics learning workspace for NCERT Class 12 — Unit 3 (Current Electricity) and Unit 14 (Semiconductor Electronics) — built for reading, reasoning, calculating, and practicing.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 ---
 
-ElectraLab brings the parts of learning physics together in one place: textbook-style explanations, worked examples, deterministic tools, practice, a flexible calculator, and an optional private tutor that runs through Ollama on your own machine.
+Ohm I Watt! brings the parts of learning physics together in one place: textbook-style explanations, worked examples, deterministic tools, practice, a flexible calculator, and an optional private tutor that runs through Ollama on your own machine.
 
 The interface carries an Nvidia-inspired neon-green-on-black theme — dark surfaces with a `#76B900` accent and matching glow states.
 
@@ -70,7 +70,7 @@ AI can make mistakes. Check its arithmetic, assumptions, units, signs, and reaso
 
 ## A local-first design
 
-ElectraLab is designed to keep everyday learning on your device:
+Ohm I Watt! is designed to keep everyday learning on your device:
 
 - Lessons, generated exercises, the deterministic solver, calculator, and graphing tools run locally in the browser.
 - Scratch Pad drawings and notes are stored in browser `localStorage`; they are **not** sent to Ollama.
@@ -152,14 +152,14 @@ src/
   App.jsx                 Application shell, navigation, and learning flows
   CalculatorPage.jsx      Basic, scientific, and graphing calculator layouts
   calculator.js           Safe local expression parser and evaluator
-  data/electra_data.json  Offline coursebook, vocabulary, quiz, and applied content
+  data/ohmiwatt_data.json  Offline coursebook, vocabulary, quiz, and applied content
   math.js                 Physics problem generation and deterministic solver
   matrix.js               Pure matrix-operation helpers
   ScratchPad.jsx          Canvas, typed work, and local notes
 server/
   index.js                Local Tutor, Agent, and Ollama API
 public/
-  electralab-logo.svg     README brand mark
+  ohmiwatt-logo.svg     README brand mark
   service-worker.js       Offline app-shell caching
 test/                     Unit and API tests
 ```
@@ -175,4 +175,4 @@ npm run build
 
 Keep the offline-first behavior intact: math content should remain locally renderable, deterministic helpers should remain independently testable, and Scratch Pad drawings should not be transmitted to the tutor.
 
-ElectraLab is adapted from the [CalcuLust](https://github.com/Violet-Night-LLC/CalcuLust) architecture — the same offline-first learning patterns, re-skinned and re-focused on NCERT physics.
+Ohm I Watt! is adapted from the [CalcuLust](https://github.com/Violet-Night-LLC/CalcuLust) architecture — the same offline-first learning patterns, re-skinned and re-focused on NCERT physics.

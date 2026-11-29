@@ -69,13 +69,13 @@ function Section({ eyebrow, title, children }) {
 export default function AdminPage({ records, inferenceHistory, settings, onSettingsChange, onResetProgress, onResetInference }) {
   const [models, setModels] = useState([])
   const [ollamaOnline, setOllamaOnline] = useState(null)
-  const [modelChoice, setModelChoice] = useState(() => localStorage.getItem('electralab-ollama-model') || '')
+  const [modelChoice, setModelChoice] = useState(() => localStorage.getItem('ohmiwatt-ollama-model') || '')
   const [usage, setUsage] = useState(() => storageUsage(localStorage))
   const [importStatus, setImportStatus] = useState('')
   const fileInputRef = useRef(null)
 
-  const mastered = readJson('electralab-vocabulary-progress', [])
-  const courseProgress = readJson('electralab-course-progress', {})
+  const mastered = readJson('ohmiwatt-vocabulary-progress', [])
+  const courseProgress = readJson('ohmiwatt-course-progress', {})
 
   useEffect(() => {
     checkOllama()
@@ -93,8 +93,8 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
   function saveModel(name) {
     setModelChoice(name)
     try {
-      if (name) localStorage.setItem('electralab-ollama-model', name)
-      else localStorage.removeItem('electralab-ollama-model')
+      if (name) localStorage.setItem('ohmiwatt-ollama-model', name)
+      else localStorage.removeItem('ohmiwatt-ollama-model')
     } catch {
       // storage unavailable — choice applies to this session's reads only
     }
@@ -115,15 +115,15 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
       keys: Object.keys(data).length,
       userAgent: navigator.userAgent,
     }
-    download(`electralab-backup-${stamp()}.json`, JSON.stringify(buildExportPayload(data, meta), null, 2))
+    download(`ohmiwatt-backup-${stamp()}.json`, JSON.stringify(buildExportPayload(data, meta), null, 2))
   }
 
   function exportHistoryCsv() {
-    download(`electralab-history-${stamp()}.csv`, recordsToCsv(records), 'text/csv')
+    download(`ohmiwatt-history-${stamp()}.csv`, recordsToCsv(records), 'text/csv')
   }
 
   function exportInference() {
-    download(`electralab-inference-${stamp()}.json`, JSON.stringify({ app: 'electralab', exportedAt: new Date().toISOString(), inferenceHistory }, null, 2))
+    download(`ohmiwatt-inference-${stamp()}.json`, JSON.stringify({ app: 'ohmiwatt', exportedAt: new Date().toISOString(), inferenceHistory }, null, 2))
   }
 
   async function importFile(event) {
@@ -181,7 +181,7 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
             <button className="button button-subtle" onClick={exportHistoryCsv} disabled={!records.length}>Learning history (.csv)</button>
             <button className="button button-subtle" onClick={exportInference} disabled={!inferenceHistory.length}>Inference log (.json)</button>
           </div>
-          <p className="admin-note">The backup contains every ElectraLab key in this browser — progress, history, settings, scratch pad, and preferences.</p>
+          <p className="admin-note">The backup contains every Ohm I Watt! key in this browser — progress, history, settings, scratch pad, and preferences.</p>
         </Section>
 
         <Section eyebrow="IMPORT" title="Restore a backup">
@@ -189,7 +189,7 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
             <button className="button button-subtle" onClick={() => fileInputRef.current?.click()}>Choose a backup file…</button>
             <input ref={fileInputRef} type="file" accept=".json,application/json" className="admin-file-input" onChange={importFile} />
           </div>
-          <p className="admin-note">Only files exported from ElectraLab are accepted. Matching keys are overwritten, then the app reloads.</p>
+          <p className="admin-note">Only files exported from Ohm I Watt! are accepted. Matching keys are overwritten, then the app reloads.</p>
           {importStatus && <p className="admin-import-status" role="status">{importStatus}</p>}
         </Section>
 
@@ -223,14 +223,14 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
 
         <Section eyebrow="DANGER ZONE" title="Clear data">
           <div className="admin-danger-list">
-            <div className="admin-danger-row"><div><strong>Learning history</strong><small>All practice, quiz, and lab records.</small></div><ConfirmButton label="Clear history" onConfirm={() => { localStorage.removeItem('electralab-progress'); onResetProgress(); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Inference log</strong><small>Saved Ollama performance metrics.</small></div><ConfirmButton label="Clear log" onConfirm={() => { localStorage.removeItem('electralab-inference-history'); onResetInference(); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Scratch pad</strong><small>Saved drawing strokes and notes.</small></div><ConfirmButton label="Clear pad" onConfirm={() => { localStorage.removeItem('electralab-scratchpad'); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Vocabulary mastery</strong><small>Which terms you marked as learned.</small></div><ConfirmButton label="Clear mastery" onConfirm={() => { localStorage.removeItem('electralab-vocabulary-progress'); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Course progress</strong><small>Read chapters and current position.</small></div><ConfirmButton label="Clear course" onConfirm={() => { localStorage.removeItem('electralab-course-progress'); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Calculator memory</strong><small>History, last expression, and mode.</small></div><ConfirmButton label="Clear calculator" onConfirm={() => { ['electralab-calculator-mode', 'electralab-calculator-history', 'electralab-calculator-expression', 'electralab-calculator-answer', 'electralab-calculator-angle', 'electralab-calculator-graph-angle', 'electralab-calculator-graph', 'electralab-calculator-x-min', 'electralab-calculator-x-max'].forEach((key) => localStorage.removeItem(key)); refreshUsage() }} /></div>
-            <div className="admin-danger-row"><div><strong>Settings</strong><small>Speech rate, motion, and model preference.</small></div><ConfirmButton label="Reset settings" onConfirm={() => { localStorage.removeItem(SETTINGS_KEY); localStorage.removeItem('electralab-ollama-model'); setModelChoice(''); onSettingsChange(() => ({ ...DEFAULT_SETTINGS })); refreshUsage() }} /></div>
-            <div className="admin-danger-row nuclear"><div><strong>Erase everything</strong><small>Every ElectraLab key — a clean slate.</small></div><ConfirmButton className="admin-danger nuclear" label="Erase all data" confirmLabel="Erase it all — confirm" onConfirm={() => eraseAndReload('All data erased.')} /></div>
+            <div className="admin-danger-row"><div><strong>Learning history</strong><small>All practice, quiz, and lab records.</small></div><ConfirmButton label="Clear history" onConfirm={() => { localStorage.removeItem('ohmiwatt-progress'); onResetProgress(); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Inference log</strong><small>Saved Ollama performance metrics.</small></div><ConfirmButton label="Clear log" onConfirm={() => { localStorage.removeItem('ohmiwatt-inference-history'); onResetInference(); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Scratch pad</strong><small>Saved drawing strokes and notes.</small></div><ConfirmButton label="Clear pad" onConfirm={() => { localStorage.removeItem('ohmiwatt-scratchpad'); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Vocabulary mastery</strong><small>Which terms you marked as learned.</small></div><ConfirmButton label="Clear mastery" onConfirm={() => { localStorage.removeItem('ohmiwatt-vocabulary-progress'); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Course progress</strong><small>Read chapters and current position.</small></div><ConfirmButton label="Clear course" onConfirm={() => { localStorage.removeItem('ohmiwatt-course-progress'); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Calculator memory</strong><small>History, last expression, and mode.</small></div><ConfirmButton label="Clear calculator" onConfirm={() => { ['ohmiwatt-calculator-mode', 'ohmiwatt-calculator-history', 'ohmiwatt-calculator-expression', 'ohmiwatt-calculator-answer', 'ohmiwatt-calculator-angle', 'ohmiwatt-calculator-graph-angle', 'ohmiwatt-calculator-graph', 'ohmiwatt-calculator-x-min', 'ohmiwatt-calculator-x-max'].forEach((key) => localStorage.removeItem(key)); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Settings</strong><small>Speech rate, motion, and model preference.</small></div><ConfirmButton label="Reset settings" onConfirm={() => { localStorage.removeItem(SETTINGS_KEY); localStorage.removeItem('ohmiwatt-ollama-model'); setModelChoice(''); onSettingsChange(() => ({ ...DEFAULT_SETTINGS })); refreshUsage() }} /></div>
+            <div className="admin-danger-row nuclear"><div><strong>Erase everything</strong><small>Every Ohm I Watt! key — a clean slate.</small></div><ConfirmButton className="admin-danger nuclear" label="Erase all data" confirmLabel="Erase it all — confirm" onConfirm={() => eraseAndReload('All data erased.')} /></div>
           </div>
         </Section>
       </div>

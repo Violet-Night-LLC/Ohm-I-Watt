@@ -5,11 +5,11 @@ import './coursebook.css'
 import './dark-reading.css'
 import './coursebook-content.css'
 
-const STORAGE_KEY = 'electralab-course-progress'
+const STORAGE_KEY = 'ohmiwatt-course-progress'
 
 async function loadCourseChapters() {
   try {
-    const response = await fetch('/src/data/electra_data.json')
+    const response = await fetch('/src/data/ohmiwatt_data.json')
     if (response.ok) {
       const data = await response.json()
       return data.courseChapters || []
@@ -99,7 +99,7 @@ export default function CoursebookPage({ onPractice, onApplied, onAgent, onAskTu
   return (
     <div className="coursebook-page">
       <header className="coursebook-heading">
-        <div><p className="eyebrow">THE ELECTRALAB COURSEBOOK</p><h1>Read, understand, <em>then try.</em></h1><p className="page-description">A guided course in NCERT Physics Class 12: Current Electricity & Semiconductors. Work through each idea at your own pace.</p></div>
+        <div><p className="eyebrow">THE OHM I WATT! COURSEBOOK</p><h1>Read, understand, <em>then try.</em></h1><p className="page-description">A guided course in NCERT Physics Class 12: Current Electricity & Semiconductors. Work through each idea at your own pace.</p></div>
         <div className="coursebook-progress-card"><span>{progress.completedChapters.length} <small>/ {chapters.length} chapters read</small></span><div className="coursebook-progress-track"><i style={{ width: `${readPercent}%` }} /></div><small>{readPercent}% through the course</small></div>
       </header>
 

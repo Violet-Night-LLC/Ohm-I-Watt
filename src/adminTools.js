@@ -1,8 +1,9 @@
 // Administration helpers — storage enumeration, export/import payloads,
 // CSV conversion, and settings merging. Pure functions for testability.
 
-export const STORAGE_PREFIX = 'electralab-'
-export const SETTINGS_KEY = 'electralab-settings'
+export const STORAGE_PREFIX = 'ohmiwatt-'
+export const LEGACY_STORAGE_PREFIX = 'electralab-'
+export const SETTINGS_KEY = 'ohmiwatt-settings'
 export const APP_VERSION = '1.0.0'
 
 export const DEFAULT_SETTINGS = {
@@ -37,7 +38,7 @@ export function collectStorageData(storage, prefix = STORAGE_PREFIX) {
 
 export function buildExportPayload(data, meta = {}) {
   return {
-    app: 'electralab',
+    app: 'ohmiwatt',
     version: APP_VERSION,
     exportedAt: new Date().toISOString(),
     meta,
@@ -49,8 +50,8 @@ export function validateImportPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, error: 'The file is not a JSON object.' }
   }
-  if (payload.app !== 'electralab') {
-    return { ok: false, error: 'This file was not exported from ElectraLab.' }
+  if (payload.app !== 'ohmiwatt' && payload.app !== 'electralab') {
+    return { ok: false, error: 'This file was not exported from Ohm I Watt!.' }
   }
   if (!payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
     return { ok: false, error: 'The file has no data section.' }
@@ -58,9 +59,10 @@ export function validateImportPayload(payload) {
   const data = {}
   for (const [key, value] of Object.entries(payload.data)) {
     if (key.startsWith(STORAGE_PREFIX)) data[key] = value
+    else if (key.startsWith(LEGACY_STORAGE_PREFIX)) data[STORAGE_PREFIX + key.slice(LEGACY_STORAGE_PREFIX.length)] = value
   }
   if (!Object.keys(data).length) {
-    return { ok: false, error: 'The file contains no ElectraLab data keys.' }
+    return { ok: false, error: 'The file contains no Ohm I Watt! data keys.' }
   }
   return { ok: true, data, exportedAt: payload.exportedAt || null }
 }

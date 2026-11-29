@@ -5,12 +5,12 @@ import { MathDisplay } from './MathDisplay.jsx'
 import './vocabulary.css'
 import './dark-reading.css'
 
-const STORAGE_KEY = 'electralab-vocabulary-progress'
+const STORAGE_KEY = 'ohmiwatt-vocabulary-progress'
 const FILTERS = ['All symbols', 'Needs review', 'Mastered']
 
 async function loadVocabulary() {
   try {
-    const response = await fetch('/src/data/electra_data.json')
+    const response = await fetch('/src/data/ohmiwatt_data.json')
     if (response.ok) {
       const data = await response.json()
       return data.vocabulary || []
@@ -33,7 +33,7 @@ function loadMastered() {
 function preferredLookupModel(models) {
   let savedModel = ''
   try {
-    savedModel = localStorage.getItem('electralab-ollama-model') || ''
+    savedModel = localStorage.getItem('ohmiwatt-ollama-model') || ''
   } catch {
     savedModel = ''
   }

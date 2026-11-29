@@ -32,40 +32,52 @@ test('settingsWithDefaults merges and clamps user settings', () => {
   assert.deepEqual(settingsWithDefaults({ speechRate: 9 }), { speechRate: 2, reduceMotion: false })
 })
 
-test('collectStorageData only picks up electralab keys and parses JSON', () => {
+test('collectStorageData only picks up ohmiwatt keys and parses JSON', () => {
   const storage = fakeStorage({
-    'electralab-progress': '{"records":[{"correct":true}]}',
-    'electralab-ollama-model': 'qwen2.5:3b',
+    'ohmiwatt-progress': '{"records":[{"correct":true}]}',
+    'ohmiwatt-ollama-model': 'qwen2.5:3b',
     'other-app-key': 'skip me',
   })
   const data = collectStorageData(storage)
-  assert.deepEqual(data['electralab-progress'], { records: [{ correct: true }] })
-  assert.equal(data['electralab-ollama-model'], 'qwen2.5:3b')
+  assert.deepEqual(data['ohmiwatt-progress'], { records: [{ correct: true }] })
+  assert.equal(data['ohmiwatt-ollama-model'], 'qwen2.5:3b')
   assert.ok(!('other-app-key' in data))
 })
 
 test('export payloads validate back in and reject foreign files', () => {
-  const payload = buildExportPayload({ 'electralab-progress': { records: [] } }, { records: 0 })
+  const payload = buildExportPayload({ 'ohmiwatt-progress': { records: [] } }, { records: 0 })
   const result = validateImportPayload(payload)
   assert.equal(result.ok, true)
-  assert.deepEqual(result.data, { 'electralab-progress': { records: [] } })
+  assert.deepEqual(result.data, { 'ohmiwatt-progress': { records: [] } })
 
   assert.equal(validateImportPayload(null).ok, false)
   assert.equal(validateImportPayload('text').ok, false)
   assert.equal(validateImportPayload({ app: 'calculust', data: {} }).ok, false)
-  assert.equal(validateImportPayload({ app: 'electra-lab-wrong', data: { 'electralab-progress': {} } }).ok, false)
-  assert.equal(validateImportPayload({ app: 'electralab' }).ok, false)
-  assert.equal(validateImportPayload({ app: 'electralab', data: { 'foreign-key': 1 } }).ok, false)
+  assert.equal(validateImportPayload({ app: 'ohm-i-watt-wrong', data: { 'ohmiwatt-progress': {} } }).ok, false)
+  assert.equal(validateImportPayload({ app: 'ohmiwatt' }).ok, false)
+  assert.equal(validateImportPayload({ app: 'ohmiwatt', data: { 'foreign-key': 1 } }).ok, false)
 })
 
-test('import validation strips non-electralab keys', () => {
+test('import validation strips non-ohmiwatt keys', () => {
   const payload = {
-    app: 'electralab',
-    data: { 'electralab-settings': { speechRate: 1.5 }, 'evil-key': 'rm -rf' },
+    app: 'ohmiwatt',
+    data: { 'ohmiwatt-settings': { speechRate: 1.5 }, 'evil-key': 'rm -rf' },
   }
   const result = validateImportPayload(payload)
   assert.equal(result.ok, true)
-  assert.deepEqual(result.data, { 'electralab-settings': { speechRate: 1.5 } })
+  assert.deepEqual(result.data, { 'ohmiwatt-settings': { speechRate: 1.5 } })
+})
+
+test('legacy electralab backups import with keys rewritten to ohmiwatt', () => {
+  const result = validateImportPayload({
+    app: 'electralab',
+    data: { 'electralab-progress': { records: [] }, 'ohmiwatt-settings': { speechRate: 1 }, 'foreign-key': 1 },
+  })
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data, {
+    'ohmiwatt-progress': { records: [] },
+    'ohmiwatt-settings': { speechRate: 1 },
+  })
 })
 
 test('recordsToCsv escapes quotes and lists every record', () => {
@@ -82,8 +94,8 @@ test('recordsToCsv escapes quotes and lists every record', () => {
 
 test('storageUsage reports sizes sorted descending without the prefix', () => {
   const storage = fakeStorage({
-    'electralab-big': 'x'.repeat(1000),
-    'electralab-small': 'x'.repeat(10),
+    'ohmiwatt-big': 'x'.repeat(1000),
+    'ohmiwatt-small': 'x'.repeat(10),
     'unrelated': 'x'.repeat(5000),
   })
   const usage = storageUsage(storage)
@@ -93,14 +105,14 @@ test('storageUsage reports sizes sorted descending without the prefix', () => {
   assert.equal(formatBytes(3 * 1024 * 1024), '3.00 MB')
 })
 
-test('clearPrefixedKeys removes only electralab keys', () => {
+test('clearPrefixedKeys removes only ohmiwatt keys', () => {
   const storage = fakeStorage({
-    'electralab-a': '1',
-    'electralab-b': '2',
+    'ohmiwatt-a': '1',
+    'ohmiwatt-b': '2',
     'keep-me': '3',
   })
   const removed = clearPrefixedKeys(storage)
-  assert.deepEqual(removed.sort(), ['electralab-a', 'electralab-b'])
+  assert.deepEqual(removed.sort(), ['ohmiwatt-a', 'ohmiwatt-b'])
   assert.equal(storage.length, 1)
   assert.equal(storage.getItem('keep-me'), '3')
 })
