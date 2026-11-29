@@ -10,7 +10,7 @@
 - The development API runs with Node watch mode so server telemetry changes are picked up without leaving an old API process running.
 - The local tutor API forwards requests only to an Ollama instance bound to localhost; `OLLAMA_URL` can select a different localhost port.
 - Ollama models are discovered from the local tags endpoint, with embedding-only models excluded from the chat picker.
-- Local GGUF files outside Ollama's registry are imported with `ollama create`; the Modelfiles live in `models/` (`qwen2.5-math:7b`, `deepseek-math:7b`). DeepSeek-Math needs a "reason step by step" system prompt to produce reliable answers — the tutor system prompt already elicits this.
+- The app is model-agnostic: any model registered in the local Ollama appears in the pickers. To add a standalone GGUF, run `ollama create <name> -f <Modelfile>` with `FROM <path-to.gguf>` — keep Modelfiles out of the repo (`models/` is gitignored). DeepSeek-Math needs a "reason step by step" system prompt to produce reliable answers — the tutor system prompt already elicits this.
 - Scratch-pad drawings and notes are stored in browser local storage (`ohmiwatt-scratchpad`) and are not sent to Ollama; only explicitly shared typed context is included in tutoring requests.
 - Applied-physics and quiz help actions pass the active question as context and preserve the learner's in-progress session while they visit the tutor or scratch pad.
 - The production service worker caches the app shell and same-origin assets for offline use.
