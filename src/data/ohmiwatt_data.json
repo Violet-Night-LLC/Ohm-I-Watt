@@ -68,6 +68,83 @@
       }
     },
     {
+      "id": "resistivity-conductivity",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Conductivity and the Vector Form of Ohm's Law",
+      "subtitle": "Ohm's law at every point inside a material — current density, conductivity, and how temperature really changes resistivity.",
+      "minutes": 9,
+      "summary": "Move from the circuit-level V = IR to the microscopic J = σE, and learn why metals, alloys, and semiconductors respond to heat in opposite ways.",
+      "objectives": [
+        "Define current density J and conductivity σ, and state the vector form J = σE",
+        "Relate conductivity to resistivity (σ = 1/ρ) and to microscopic carrier motion",
+        "Explain the opposite temperature behaviour of metals, alloys, and semiconductors"
+      ],
+      "sections": [
+        {
+          "heading": "Current Density",
+          "paragraphs": [
+            "Resistance describes a whole component; to describe what is happening at a single point inside a conductor we need a local quantity. Current density J is the current per unit cross-sectional area, J = I/A, measured in amperes per square metre (A/m²).",
+            "J is a vector: it points in the direction positive charge would move — along the electric field inside the wire. The same current can mean very different densities: 1 A through a 1 mm² wire gives J = 10⁶ A/m², while 1 A through a 4 mm² cable gives a quarter of that."
+          ],
+          "formula": "\\vec{J} = \\frac{I}{A}\\hat{n}, \\quad I = \\int \\vec{J} \\cdot d\\vec{A}",
+          "note": "Current density connects directly to drift velocity: J = n e v_d — the bridge to the Drift Velocity chapter."
+        },
+        {
+          "heading": "Ohm's Law in Vector Form",
+          "paragraphs": [
+            "Take the macroscopic law V = IR and substitute R = ρL/A and E = V/L (a uniform field): I/A = V/(ρL) = E/ρ. The left side is exactly J, and 1/ρ is the conductivity σ.",
+            "The result is the vector (microscopic) form of Ohm's law: J = σE. It says the current density at any point is proportional to the electric field at that point — no whole resistor needed. This is the form to use where the field is non-uniform, inside a curved conductor or a semiconductor device."
+          ],
+          "formula": "\\vec{J} = \\sigma \\vec{E} = \\frac{1}{\\rho}\\vec{E}",
+          "note": "An 'ohmic' material is precisely one whose σ is constant, independent of E. Diodes fail this test — which is why they are called non-ohmic."
+        },
+        {
+          "heading": "Conductivity and Resistivity",
+          "paragraphs": [
+            "Conductivity σ and resistivity ρ are two views of one property: σ = 1/ρ, measured in siemens per metre (S/m). Copper's σ ≈ 5.9 × 10⁷ S/m is about 60× that of nichrome — why copper carries current while nichrome makes heating elements.",
+            "Microscopically, σ = n e² τ / m, where n is carrier density, e the electron charge, τ the mean relaxation time between collisions, and m the electron mass. Materials differ mainly through n: copper has ~8.5 × 10²⁸ free electrons per m³, a semiconductor only ~10¹⁶."
+          ],
+          "formula": "\\sigma = \\frac{1}{\\rho} = \\frac{n e^{2} \\tau}{m}",
+          "note": "You can feel this in the Circuit Lab: swap the wire to Nichrome and σ drops ~65× for identical geometry."
+        },
+        {
+          "heading": "Temperature Dependence of Resistivity",
+          "paragraphs": [
+            "Resistivity itself follows ρ_T = ρ₀[1 + α(T − T₀)]. For metals α ≈ +4 × 10⁻³ /°C: hotter lattice ions scatter drifting electrons more often, shortening τ.",
+            "Alloys like manganin and constantan have a tiny α, so their resistance barely moves with temperature — the reason standard resistors and meter shunts are wound from them.",
+            "Semiconductors behave oppositely: α is negative. Heating frees many more electron–hole pairs, and the surge in n overwhelms the drop in τ, so resistivity falls. That is the thermistor effect — and a preview of Unit 14's carrier-concentration story."
+          ],
+          "formula": "\\rho_T = \\rho_0 \\left[1 + \\alpha (T - T_0)\\right]",
+          "note": "Sanity check: a copper coil at 100 °C reads roughly 1.4× its resistance at 0 °C."
+        }
+      ],
+      "example": {
+        "title": "Find the field inside a current-carrying wire",
+        "setup": "A copper wire of cross-section 1 mm² carries 2 A. Copper has ρ = 1.7 × 10⁻⁸ Ω·m. Find the current density J and the electric field E inside the wire.",
+        "steps": [
+          "J = I/A = 2 A / (1 × 10⁻⁶ m²) = 2 × 10⁶ A/m².",
+          "Conductivity σ = 1/ρ = 1/(1.7 × 10⁻⁸) ≈ 5.9 × 10⁷ S/m.",
+          "E = J/σ = (2 × 10⁶)/(5.9 × 10⁷) ≈ 3.4 × 10⁻² V/m — a surprisingly small field sustains the whole current."
+        ]
+      },
+      "check": {
+        "question": "A copper wire and a silicon sample are both heated from 20 °C to 80 °C. What happens to their resistivities?",
+        "options": [
+          "Both increase",
+          "Both decrease",
+          "Copper increases, silicon decreases",
+          "Copper decreases, silicon increases"
+        ],
+        "answer": "Copper increases, silicon decreases",
+        "explanation": "Metals have positive α — stronger lattice scattering shortens τ. Semiconductors have negative α because heating frees far more carriers, and n dominates."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Drift Velocity",
+        "label": "Practice drift velocity problems"
+      }
+    },
+    {
       "id": "drift-velocity",
       "unit": "Unit 3 · Current Electricity",
       "title": "Drift Velocity and Current Density",
