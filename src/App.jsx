@@ -120,6 +120,7 @@ function Icon({ name, size = 18 }) {
     pencil: <><path d="m4 20 4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" /><path d="m14.5 6.5 3 3" /></>,
     agent: <><rect x="4" y="5" width="16" height="14" rx="3" /><path d="M9 9h6M9 13h3M8 2v3M16 2v3M8 19v3M16 19v3" /><circle cx="17" cy="13" r="1" /></>,
     copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0 2 2h3" /></>,
+    image: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="m21 14.5-4.2-4.2a1.5 1.5 0 0 0-2.1 0L7 18" /></>,
     book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z" /><path d="M4 5.5v16M8 7h8M8 11h8" /></>,
     dictionary: <><path d="M5 4h14v16H5z" /><path d="M9 8h6M9 12h6M9 16h3" /><path d="M3 6v14a2 2 0 0 0 2 2" /></>,
     calculator: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2" /></>,
@@ -812,6 +813,37 @@ function InferenceMeter({ metrics }) {
   </div>
 }
 
+const MAX_TUTOR_IMAGES = 4
+const TUTOR_IMAGE_PLACEHOLDER = '(attached diagram — please read it)'
+
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    const objectUrl = URL.createObjectURL(file)
+    image.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * scale))
+      canvas.height = Math.max(1, Math.round(image.height * scale))
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(objectUrl)
+      resolve(canvas.toDataURL('image/jpeg', 0.85))
+    }
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('unreadable image'))
+    }
+    image.src = objectUrl
+  })
+}
+
+function stripTutorImages(messages) {
+  const lastImageIndex = messages.reduce((latest, message, index) => (message.images?.length ? index : latest), -1)
+  return messages.map(({ role, content, images }, index) => (
+    index === lastImageIndex && images?.length ? { role, content, images } : { role, content }
+  ))
+}
+
 function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, onInference, copiedMessage, copyError, onCopy }) {
   const [connection, setConnection] = useState('checking')
   const [models, setModels] = useState([])
@@ -827,6 +859,8 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   const abortControllerRef = useRef(null)
   const cancelReasonRef = useRef('')
   const messageEndRef = useRef(null)
+  const [attachments, setAttachments] = useState([])
+  const fileInputRef = useRef(null)
 
   async function refreshConnection() {
     setConnection('checking')
@@ -865,9 +899,16 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   async function sendMessage(event) {
     event.preventDefault()
     const question = draft.trim()
-    if (!question || !model || sending) return
+    if ((!question && !attachments.length) || !model || sending) return
     const selectedModel = model
-    const conversation = [...messages, { role: 'user', content: question }].slice(-12)
+    const previews = attachments.map((item) => item.dataUrl)
+    const userMessage = {
+      role: 'user',
+      content: question || TUTOR_IMAGE_PLACEHOLDER,
+      ...(previews.length ? { images: previews.map((dataUrl) => dataUrl.split(',')[1]), previews } : {}),
+    }
+    const conversation = [...messages, userMessage].slice(-12)
+    const requestMessages = stripTutorImages(conversation)
     const controller = new AbortController()
     let partialAnswer = ''
     const startedAt = performance.now()
@@ -875,6 +916,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     cancelReasonRef.current = ''
     setMessages(conversation)
     setDraft('')
+    setAttachments([])
     setError('')
     setStoppedNotice('')
     setStreamingAnswer('')
@@ -882,7 +924,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     try {
       const answer = await askOllamaStream({
         model: selectedModel,
-        messages: conversation,
+        messages: requestMessages,
         context,
         walkthrough: false,
         signal: controller.signal,
@@ -937,7 +979,8 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
       abortControllerRef.current.abort()
     }
     setMessages(messages.slice(0, index))
-    setDraft(message.content)
+    setDraft(message.content === TUTOR_IMAGE_PLACEHOLDER ? '' : message.content)
+    setAttachments((message.previews || []).map((dataUrl) => ({ dataUrl })))
     setError('')
     setStoppedNotice('')
     setStreamingAnswer('')
@@ -961,7 +1004,29 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     setContext('')
   }
 
+  async function attachFiles(fileList) {
+    const files = [...(fileList || [])]
+      .filter((file) => file.type.startsWith('image/'))
+      .slice(0, Math.max(0, MAX_TUTOR_IMAGES - attachments.length))
+    if (!files.length) return
+    try {
+      const dataUrls = await Promise.all(files.map(readImageFile))
+      setAttachments((current) => [...current, ...dataUrls.map((dataUrl) => ({ dataUrl }))].slice(0, MAX_TUTOR_IMAGES))
+    } catch {
+      setError('Could not read that image — try a PNG or JPEG file.')
+    }
+  }
+
+  function pasteImages(event) {
+    const files = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
+    if (!files.length) return
+    if (!visionReady) return
+    event.preventDefault()
+    attachFiles(files)
+  }
+
   const ready = connection === 'connected' && Boolean(model)
+  const visionReady = ready && models.find((item) => item.name === model)?.vision === true
   const draftPreview = prepareMathPreviewContent(draft)
   const showDraftPreview = draftPreview !== draft || ['$', '\\(', '\\[', '**', '__', '`'].some((marker) => draft.includes(marker))
   return (
@@ -969,26 +1034,29 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
       <div className="page-title-row"><div><button className="back-link tutor-back" onClick={onBack}>← Back to {pageLabel(returnPage)}</button><p className="eyebrow">YOUR PRIVATE, LOCAL PHYSICS GUIDE</p><h1>Let’s figure it <em>out together.</em></h1><p className="page-description">Ask for a hint, a clearer explanation, or another way to think about the problem.</p></div><span className={`level-chip tutor-connection ${connection}`}><span className="tutor-connection-dot" />{connection === 'connected' ? 'Ollama connected' : connection === 'checking' ? 'Checking Ollama' : 'Ollama not connected'}</span></div>
       <div className="tutor-layout">
         <section className="tutor-chat-card">
-          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>Ohm I Watt! tutor</strong><span>{ready ? `Running locally with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No local models found</option>}</select></div></header>
+          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>Ohm I Watt! tutor</strong><span>{ready ? `Running locally with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>) : <option value="">No local models found</option>}</select></div></header>
           <div className="tutor-transcript" aria-live="polite" aria-label="Tutoring conversation">
             {!messages.length && <div className="tutor-welcome"><span className="tutor-welcome-mark">Ω</span><p className="eyebrow">{ready ? 'READY WHEN YOU ARE' : 'LOCAL TUTORING'}</p><h2>{ready ? 'What are you working through?' : connection === 'checking' ? 'Checking for your local model…' : 'Your tutor runs with Ollama.'}</h2><p>{ready ? 'I can offer a hint first, explain a step, or help connect the physics to a circuit or semiconductor problem.' : 'Start Ollama and install a model on this device to enable private, in-app guidance.'}</p>{!ready && <div className="tutor-setup"><span>1</span><p>Start the Ollama app or service.</p><span>2</span><p>Install a model, for example <code>ollama pull qwen2.5:3b</code>.</p><span>3</span><p>Refresh this connection to begin.</p></div>}</div>}
-            {messages.map((message, index) => <article className={`tutor-message ${message.role}${message.interrupted ? ' interrupted' : ''}`} key={`${message.role}-${index}`}><div className="tutor-message-head"><span className="tutor-message-label">{message.role === 'assistant' ? `OHM I WATT! TUTOR${message.interrupted ? ' · STOPPED' : ''}` : 'YOU'}</span><div className="tutor-message-actions">{message.role === 'user' && <button className="tutor-message-action" type="button" title="Edit this prompt and remove all later turns" aria-label="Revise this prompt and remove later turns" onClick={() => reviseMessage(index)}>Revise</button>}{message.role === 'assistant' && <button className="tutor-copy-button" onClick={() => onCopy(message.content, index)} aria-label={copiedMessage === index ? 'Tutor response copied' : 'Copy tutor response'}><Icon name={copiedMessage === index ? 'check' : 'copy'} size={13} />{copiedMessage === index ? 'Copied' : 'Copy'}</button>}</div></div><MathContent className="tutor-message-content" content={message.role === 'user' ? prepareMathPreviewContent(message.content) : message.content} />{message.interrupted && <p className="tutor-interrupted-note">Partial response; generation was stopped.</p>}{message.metrics && <InferenceMeter metrics={message.metrics} />}</article>)}
+            {messages.map((message, index) => <article className={`tutor-message ${message.role}${message.interrupted ? ' interrupted' : ''}`} key={`${message.role}-${index}`}><div className="tutor-message-head"><span className="tutor-message-label">{message.role === 'assistant' ? `OHM I WATT! TUTOR${message.interrupted ? ' · STOPPED' : ''}` : 'YOU'}</span><div className="tutor-message-actions">{message.role === 'user' && <button className="tutor-message-action" type="button" title="Edit this prompt and remove all later turns" aria-label="Revise this prompt and remove later turns" onClick={() => reviseMessage(index)}>Revise</button>}{message.role === 'assistant' && <button className="tutor-copy-button" onClick={() => onCopy(message.content, index)} aria-label={copiedMessage === index ? 'Tutor response copied' : 'Copy tutor response'}><Icon name={copiedMessage === index ? 'check' : 'copy'} size={13} />{copiedMessage === index ? 'Copied' : 'Copy'}</button>}</div></div>{message.previews?.length > 0 && <div className="tutor-message-images">{message.previews.map((src, imageIndex) => <img key={imageIndex} src={src} alt={`Diagram attached to your message ${imageIndex + 1}`} />)}</div>}<MathContent className="tutor-message-content" content={message.role === 'user' ? prepareMathPreviewContent(message.content) : message.content} />{message.interrupted && <p className="tutor-interrupted-note">Partial response; generation was stopped.</p>}{message.metrics && <InferenceMeter metrics={message.metrics} />}</article>)}
             {sending && (streamingAnswer ? <article className="tutor-message assistant tutor-streaming"><span className="tutor-message-label">OHM I WATT! TUTOR · GENERATING</span><MathContent className="tutor-message-content" content={streamingAnswer} /></article> : <article className="tutor-message assistant tutor-thinking"><span className="tutor-message-label">OHM I WATT! TUTOR</span><p><span /><span /><span /> Thinking through it…</p></article>)}
             {stoppedNotice && <p className="tutor-stopped-notice" role="status">{stoppedNotice}</p>}
             <div ref={messageEndRef} />
           </div>
           {context && <div className="tutor-context"><span><Icon name="check" size={13} /> Problem context attached</span><button onClick={clearContext} aria-label="Remove attached problem context">Remove</button><p>{context.split('\n')[0]}</p></div>}
+          {attachments.length > 0 && <div className="tutor-attachments"><span className="tutor-attachments-label"><Icon name="image" size={13} /> {attachments.length} diagram{attachments.length > 1 ? 's' : ''} attached</span>{attachments.map((item, index) => <span className="tutor-attachment" key={index}><img src={item.dataUrl} alt={`Attached diagram ${index + 1}`} /><button type="button" onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove attached diagram ${index + 1}`}>×</button></span>)}</div>}
           {error && <div className="tutor-error" role="alert"><span>{error}</span><button onClick={refreshConnection}>Check connection</button></div>}
           {copyError && <p className="copy-error" role="status">{copyError}</p>}
           <form className="tutor-composer" onSubmit={sendMessage}>
             <label className="sr-only" htmlFor="tutor-question">Ask the local physics tutor</label>
-            <textarea ref={draftTextareaRef} id="tutor-question" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={4000} placeholder={ready ? 'Ask a question or request a hint…' : 'Connect a local Ollama model to start tutoring…'} disabled={!ready || sending} rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit() } }} />
+            <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { attachFiles(event.target.files); event.target.value = '' }} />
+            <textarea ref={draftTextareaRef} id="tutor-question" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={pasteImages} maxLength={4000} placeholder={ready ? 'Ask a question or request a hint…' : 'Connect a local Ollama model to start tutoring…'} disabled={!ready || sending} rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form.requestSubmit() } }} />
             {showDraftPreview && <section className="tutor-draft-preview" aria-label="Formatted message preview"><span className="tutor-draft-preview-label">FORMATTED PREVIEW</span><MathContent className="tutor-draft-preview-content" content={draftPreview} /></section>}
             <div className="tutor-composer-tools">
               <span>Build a formula · pasted notation previews below</span>
+              <button type="button" className="tutor-attach-button" onClick={() => fileInputRef.current?.click()} disabled={!ready || !visionReady || sending} title={visionReady ? 'Attach a circuit diagram or problem figure' : 'The selected model cannot read images — pick a vision model (llava, qwen-vl, gemma3…)'}><Icon name="image" size={14} /> Add diagram</button>
               <MathNotationPicker className="tutor-formula-picker" mode="formula" buttonLabel="Formula builder" onSelect={insertTutorNotation} />
             </div>
-            <div className="tutor-composer-bottom"><span>{sending ? `Generating with ${model} · stop to switch models` : ready ? `Private local session · ${draft.length}/4,000` : 'No cloud tutor fallback is used'}</span>{sending ? <button className="button tutor-stop-button" type="button" aria-label="Stop the current tutor response" onClick={stopGeneration}>Stop</button> : <button className="button button-primary" type="submit" disabled={!ready || !draft.trim()}>Ask tutor <Icon name="arrow" size={15} /></button>}</div>
+            <div className="tutor-composer-bottom"><span>{sending ? `Generating with ${model} · stop to switch models` : ready ? `Private local session · ${draft.length}/4,000` : 'No cloud tutor fallback is used'}</span>{sending ? <button className="button tutor-stop-button" type="button" aria-label="Stop the current tutor response" onClick={stopGeneration}>Stop</button> : <button className="button button-primary" type="submit" disabled={!ready || (!draft.trim() && !attachments.length)}>Ask tutor <Icon name="arrow" size={15} /></button>}</div>
           </form>
         </section>
         <aside className="tutor-aside"><section className="coach-card"><span className="coach-orb"><Icon name="lock" size={15} /></span><p className="eyebrow">LOCAL BY DESIGN</p><h2>Your tutor stays<br />on your machine.</h2><p>Ohm I Watt! sends your question to the Ollama service on this device. It does not use a hosted AI or save chat messages to your learning history.</p><p className="tutor-caveat">AI explanations can make mistakes. Check the reasoning, units, and sign against your worked solution.</p></section><section className="tutor-scratch-card"><span className="tutor-scratch-mark"><Icon name="pencil" size={16} /></span><div><p className="eyebrow">WORK IT OUT</p><strong>Scratch alongside your tutor</strong><span>Draw a circuit diagram or keep your steps nearby.</span></div><button className="button button-subtle" onClick={() => onOpenScratch(context)}><Icon name="arrow" size={14} /> Open</button></section><section className="tutor-hints"><p className="eyebrow">A FEW WAYS TO START</p>{['Can you give me a hint, not the answer?', 'Why is the depletion region wider in reverse bias?', 'How does drift velocity relate to current?'].map((question) => <button key={question} onClick={() => setDraft(question)} disabled={!ready}>{question}<Icon name="arrow" size={14} /></button>)}</section><button className="button button-subtle tutor-refresh" onClick={refreshConnection} disabled={connection === 'checking'}><Icon name="bolt" size={15} /> {connection === 'checking' ? 'Checking…' : 'Check Ollama connection'}</button></aside>

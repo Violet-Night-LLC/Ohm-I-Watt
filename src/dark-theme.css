@@ -349,3 +349,9 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .vocabulary-study-note{background:#1A1A1A;border-color:#333}
 .vocabulary-study-note p{color:#CCC}
 .vocabulary-study-note strong{color:#FFF}
+.tutor-attach-button{background:#1A1A1A;border-color:#333;color:#999}
+.tutor-attach-button:hover:not(:disabled){border-color:#76B900;color:#CCC}
+.tutor-attachments{background:#1A1A1A;border-color:#333}
+.tutor-attachments-label{color:#76B900}
+.tutor-attachment{border-color:#333}
+.tutor-message-images img{border-color:#333}

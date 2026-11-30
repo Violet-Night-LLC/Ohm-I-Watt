@@ -31,6 +31,27 @@ test('local tutor API validates inputs before forwarding to Ollama', async (t) =
   })
   assert.equal(invalidMessage.status, 400)
 
+  const imagesOnAssistant = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', messages: [{ role: 'assistant', content: 'Look at this.', images: ['aGVsbG8='] }] }),
+  })
+  assert.equal(imagesOnAssistant.status, 400)
+
+  const tooManyImages = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', messages: [{ role: 'user', content: 'Diagrams.', images: ['QQ==', 'Qg==', 'Qw==', 'RA==', 'RQ=='] }] }),
+  })
+  assert.equal(tooManyImages.status, 400)
+
+  const malformedImage = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', messages: [{ role: 'user', content: 'Diagram.', images: ['data:image/png;base64,QQ=='] }] }),
+  })
+  assert.equal(malformedImage.status, 400)
+
   const invalidWalkthrough = await fetch(endpoint.replace('/api/tutor', '/api/agent/stream'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
