@@ -52,6 +52,21 @@ test('local tutor API validates inputs before forwarding to Ollama', async (t) =
   })
   assert.equal(malformedImage.status, 400)
 
+  const extractEndpoint = endpoint.replace('/api/tutor', '/api/extract')
+  const emptyProblem = await fetch(extractEndpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', problem: '', mode: "Ohm's Law" }),
+  })
+  assert.equal(emptyProblem.status, 400)
+
+  const unknownMode = await fetch(extractEndpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', problem: 'A 12 V battery drives a 6 ohm resistor.', mode: 'Quantum Gravity' }),
+  })
+  assert.equal(unknownMode.status, 400)
+
   const invalidWalkthrough = await fetch(endpoint.replace('/api/tutor', '/api/agent/stream'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

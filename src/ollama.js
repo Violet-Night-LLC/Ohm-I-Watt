@@ -113,6 +113,20 @@ export async function askOllamaStream({ model, messages, context = '', walkthrou
   return { ...completedResponse, message: completedResponse.message || streamedMessage }
 }
 
+export async function extractSolverInput({ model, problem, mode }) {
+  const response = await fetch('/api/extract', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ model, problem, mode }),
+    signal: AbortSignal.timeout(95000),
+  })
+  const payload = await readJsonResponse(response, 'The extraction API')
+  if (typeof payload.extraction !== 'string' || !payload.extraction.trim()) {
+    throw new Error('The extraction API returned no solver line. Type the variables manually instead.')
+  }
+  return payload
+}
+
 export function getInferenceMetrics(response, messages, context, elapsedMs) {
   if (response.metrics) return { ...response.metrics, metricsSource: 'ollama' }
 

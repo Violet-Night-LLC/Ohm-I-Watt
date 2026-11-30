@@ -3,7 +3,7 @@ import { createAppliedProblem, createProblem, solveMathInput } from './math.js'
 import { classifyProblem } from './problemClassifier.js'
 import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import { prepareMathPreviewContent } from './math-markdown.js'
-import { askOllamaStream, checkOllama, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
+import { askOllamaStream, checkOllama, extractSolverInput, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
 import NotationZoomLayer from './NotationZoomLayer.jsx'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, settingsWithDefaults } from './adminTools.js'
 import ScratchPad from './ScratchPad.jsx'
@@ -67,7 +67,7 @@ const FALLBACK_APPLIED_FIELDS = [
 const SOLVER_EXAMPLES = {
   "Ohm's Law": 'V = 12, R = 6',
   Power: 'V = 12, I = 2',
-  'Series/Parallel': 'R1 = 10, R2 = 20',
+  'Series/Parallel': 'R1 = 10, R2 = 20, parallel, V = 12',
   'Drift Velocity': 'n = 8.5e28, A = 1e-6, I = 5',
   'Carrier Concentration': 'Nd = 1e16, ni = 1.5e10',
   'Diode Equation': 'I0 = 1e-12, V = 0.7, n = 1',
@@ -1070,6 +1070,8 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [input, setInput] = useState('')
   const [wordProblem, setWordProblem] = useState('')
   const [analysis, setAnalysis] = useState(null)
+  const [extracting, setExtracting] = useState(false)
+  const [extractNote, setExtractNote] = useState('')
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
   function analyze() {
     setAnalysis(classifyProblem(wordProblem))
@@ -1077,6 +1079,25 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   function applyAnalysis(domain) {
     setMode(domain)
     setInput(analysis?.best?.mode === domain && analysis.suggestion ? analysis.suggestion.input : SOLVER_EXAMPLES[domain] || '')
+  }
+  async function extractWithModel() {
+    const target = analysis?.best?.mode || mode
+    setExtracting(true)
+    setExtractNote('')
+    try {
+      const status = await checkOllama()
+      if (!status.connected) throw new Error('Ollama is not connected — start it and try again.')
+      const chosen = preferredTutorModel(status.models, localStorage.getItem('ohmiwatt-ollama-model') || '')
+      if (!chosen) throw new Error('No local model is installed to extract variables.')
+      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target })
+      setMode(target)
+      setInput(result.extraction)
+      setExtractNote(`Extracted with ${chosen} into the ${target} format — check the values, then solve.`)
+    } catch (extractError) {
+      setExtractNote(extractError.message)
+    } finally {
+      setExtracting(false)
+    }
   }
   function readSteps() {
     if (!result || !('speechSynthesis' in window)) return
@@ -1097,6 +1118,11 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it." />
               <button className="button button-subtle" type="button" onClick={analyze} disabled={wordProblem.trim().length < 8}>Identify <Icon name="arrow" size={14} /></button>
             </div>
+            <div className="solver-analyzer-actions">
+              <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={wordProblem.trim().length < 8 || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
+              <span className="solver-analyzer-hint">The model only reads the problem and writes solver variables — the lab still does the math.</span>
+            </div>
+            {extractNote && <p className="solver-analysis-note" role="status">{extractNote}</p>}
             {analysis && (analysis.best ? (
               <div className="solver-analysis" aria-live="polite">
                 <div className="solver-analysis-head">

@@ -616,6 +616,39 @@ function formatAppliedNumber(value) {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100)
 }
 
+export function resolveAssignments(expression) {
+  const assigns = {}
+  const pattern = /([A-Za-zβ][A-Za-z0-9_β]*)\s*=\s*([+-]?[^,=]+)/g
+  for (const match of expression.matchAll(pattern)) assigns[match[1]] = match[2].trim()
+  const values = {}
+  const resolved = []
+  let guard = 30
+  while (guard-- > 0) {
+    const pending = Object.keys(assigns).filter((key) => !(key in values))
+    if (!pending.length) break
+    let progressed = false
+    for (const name of pending) {
+      let complete = true
+      const substituted = assigns[name].replace(/[A-Za-zβ][A-Za-z0-9_β]*/g, (token, offset, whole) => {
+        const before = whole[offset - 1]
+        if (/[\d.]/.test(before || '')) return token
+        if (token in values) return `(${values[token]})`
+        complete = false
+        return token
+      })
+      if (!complete || !/^[\d.eE+\-*/()\s]+$/.test(substituted)) continue
+      const value = Function(`"use strict"; return (${substituted})`)()
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        values[name] = value
+        resolved.push({ name, expr: assigns[name], value })
+        progressed = true
+      }
+    }
+    if (!progressed) break
+  }
+  return { values, resolved }
+}
+
 export function solveMathInput(mode, input) {
   const expression = input.trim().replaceAll('−', '-').replaceAll('×', '*')
   if (!expression) throw new Error('Type a problem first, and we\'ll work through it together.')
@@ -727,38 +760,52 @@ export function solveMathInput(mode, input) {
   }
 
   if (mode === 'Series/Parallel') {
-    const match = expression.match(/R[₁1]\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*R[₂2]\s*=\s*([+-]?\d+(?:\.\d+)?)(?:\s*,\s*R[₃3]\s*=\s*([+-]?\d+(?:\.\d+)?))?/i)
-    if (match) {
-      const R1 = parseFloat(match[1])
-      const R2 = parseFloat(match[2])
-      if (match[3]) {
-        const R3 = parseFloat(match[3])
-        const Rtotal = R1 + R2 + R3
-        const answer = `R_eq = ${Rtotal} Ω (series)`
-        return {
-          skill: mode,
-          answer,
-          steps: [
-            `For series resistors: $R_{\\text{eq}} = R_1 + R_2 + R_3$.`,
-            `Add them: $${R1} + ${R2} + ${R3} = ${Rtotal}$.`,
-            `The equivalent resistance is $${answer}$.`,
-          ],
-        }
-      } else {
-        const Rtotal = (R1 * R2) / (R1 + R2)
-        const answer = `R_eq = ${formatNumber(Rtotal)} Ω (parallel)`
-        return {
-          skill: mode,
-          answer,
-          steps: [
-            `For two parallel resistors: $R_{\\text{eq}} = \\frac{R_1 R_2}{R_1 + R_2}$.`,
-            `Substitute: $R_{\\text{eq}} = \\frac{${R1} \\times ${R2}}{${R1} + ${R2}}$.`,
-            `The equivalent resistance is $${answer}$.`,
-          ],
-        }
-      }
+    const topology = /\bseries\b/i.test(expression) ? 'series' : /\bparallel\b/i.test(expression) ? 'parallel' : null
+    const { values, resolved } = resolveAssignments(expression)
+    const resistorKeys = Object.keys(values).filter((key) => /^R\d+$/i.test(key)).sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10))
+    const resistors = resistorKeys.map((key) => values[key])
+    if (resistors.length < 2) {
+      throw new Error('Try a format like "R1 = 10, R2 = 20, parallel, V = 12" — you can also relate resistors, e.g. "R2 = 2*R1"')
     }
-    throw new Error('Try a format like "R1 = 10, R2 = 20" or "R1 = 10, R2 = 20, R3 = 30"')
+    const supplyV = values.V ?? values.emf ?? values.E ?? null
+    const supplyI = values.I ?? null
+    const kind = topology || (resistors.length === 2 ? 'parallel' : 'series')
+    const steps = []
+    const derived = resolved.filter((entry) => /[A-Za-zβ*+\-/]/.test(entry.expr))
+    if (derived.length) {
+      steps.push(`Resolve the related resistors: ${derived.map((entry) => `$${entry.name} = ${entry.expr} = ${formatNumber(entry.value)}$`).join(', ')}.`)
+    }
+    let Req
+    if (kind === 'series') {
+      Req = resistors.reduce((sum, r) => sum + r, 0)
+      steps.push(`For series resistors: $R_{\\text{eq}} = ${resistorKeys.join(' + ')} = ${formatNumber(Req)}\\,\\Omega$.`)
+    } else {
+      Req = 1 / resistors.reduce((sum, r) => sum + 1 / r, 0)
+      steps.push(resistors.length === 2
+        ? `For two parallel resistors: $R_{\\text{eq}} = \\frac{${resistors[0]} \\times ${resistors[1]}}{${resistors[0]} + ${resistors[1]}} = ${formatNumber(Req)}\\,\\Omega$.`
+        : `For parallel resistors: $\\frac{1}{R_{\\text{eq}}} = ${resistors.map((r) => `\\frac{1}{${formatNumber(r)}}`).join(' + ')}$, so $R_{\\text{eq}} = ${formatNumber(Req)}\\,\\Omega$.`)
+    }
+    let answer = `R_eq = ${formatNumber(Req)} Ω (${kind})`
+    if (supplyV == null && supplyI == null) {
+      steps.push(kind === 'series'
+        ? 'In series, every resistor carries the same current and the voltages add up to the supply voltage.'
+        : 'In parallel, every resistor sees the same voltage and the branch currents add up to the supply current.')
+      steps.push('Add a supply to also get currents and per-resistor quantities — e.g. ", V = 12" or ", I = 2".')
+    }
+    if (supplyV != null || supplyI != null) {
+      const totalI = supplyI != null ? supplyI : supplyV / Req
+      const totalV = supplyV != null ? supplyV : supplyI * Req
+      if (supplyV != null) steps.push(`Total current from the supply: $I = V / R_{\\text{eq}} = ${supplyV} / ${formatNumber(Req)} = ${formatNumber(totalI)}\\,\\mathrm{A}$.`)
+      else steps.push(`Voltage across the network: $V = I \\times R_{\\text{eq}} = ${supplyI} \\times ${formatNumber(Req)} = ${formatNumber(totalV)}\\,\\mathrm{V}$.`)
+      const branchLines = kind === 'series'
+        ? resistorKeys.slice(0, 4).map((key, i) => `$V_{${key}} = I \\times ${key} = ${formatNumber(totalI * resistors[i])}\\,\\mathrm{V}$`)
+        : resistorKeys.slice(0, 4).map((key, i) => `$I_{${key}} = V / ${key} = ${formatNumber(totalV / resistors[i])}\\,\\mathrm{A}$`)
+      steps.push(`Per-${kind === 'series' ? 'resistor voltage' : 'branch current'}: ${branchLines.join(', ')}${resistorKeys.length > 4 ? ' …' : ''}.`)
+      answer = supplyV != null
+        ? `R_eq = ${formatNumber(Req)} Ω (${kind}), I = ${formatNumber(totalI)} A`
+        : `R_eq = ${formatNumber(Req)} Ω (${kind}), V = ${formatNumber(totalV)} V`
+    }
+    return { skill: mode, answer, steps }
   }
 
   if (mode === 'Drift Velocity') {

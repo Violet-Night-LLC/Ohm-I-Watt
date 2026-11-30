@@ -126,3 +126,7 @@ h1,h2,p{margin-top:0}
 .solver-apply{margin-top:11px;min-height:32px;font-size:9px}
 .solver-analysis-none{padding:4px 0 2px;font-size:9px;color:#92948b;font-style:italic}
 .solver-analysis-note{margin:6px 0 0;font-size:9px;color:#92948b;font-style:italic}
+
+.solver-analyzer-actions{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.solver-analyzer-actions .button{min-height:28px;font-size:8.5px}
+.solver-analyzer-hint{font-size:8.5px;color:#a2a39a;font-style:italic}
