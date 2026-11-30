@@ -1,17 +1,54 @@
 import { useEffect, useRef, useState } from 'react'
 
 const SCALES = [
-  { id: 'chip', size: '~1 cm', title: 'The die in your hand', caption: 'A packaged chip. Under the lid, ~10 billion transistors switch together — every pulse is a computation.' },
-  { id: 'gates', size: '~10 µm', title: 'Interconnects and logic', caption: 'Metal traces carry charge between gates. Each pulse traveling a wire is billions of electrons drifting in step.' },
-  { id: 'transistor', size: '~100 nm', title: 'One MOSFET', caption: 'The gate electrode creates a field that opens a channel — electrons drift source → drain only while the gate is on.' },
-  { id: 'lattice', size: '~1 nm', title: 'The silicon lattice', caption: 'Atoms locked in a crystal, vibrating with heat. One phosphorus dopant (orange) donates its spare electron — that is n-type silicon.' },
-  { id: 'atom', size: '~100 pm', title: 'Inside one atom', caption: 'The electron is not a tiny planet — it is a probability cloud flickering around the nucleus. You are seeing where it could be found.' },
-  { id: 'nucleus', size: '~10 fm', title: 'The nucleus itself', caption: 'Protons and neutrons bound by the strong force — and inside each nucleon, three quarks held together by gluons.' },
+  {
+    id: 'chip', size: '~1 cm', title: 'The die in your hand',
+    caption: 'A packaged chip. Under the lid, ~10 billion transistors switch together — every pulse is a computation.',
+    measure: 'Centimetres (cm) and millimetres — the scale your eye and a ruler resolve. The smallest detail you can see unaided is ~0.1 mm.',
+    symbols: 'V (volts), I (amps), f (clock frequency, GHz), IPC (instructions per cycle), TDP (watts of heat). Blocks: ALU, cache, bus.',
+  },
+  {
+    id: 'gates', size: '~10 µm', title: 'Interconnects and logic',
+    caption: 'Metal traces carry charge between gates. Each pulse traveling a wire is billions of electrons drifting in step.',
+    measure: 'Micrometres (µm, 10⁻⁶ m) — a human hair is ~50 µm across; this is the limit of optical microscopes.',
+    symbols: 'τ (RC delay), fan-out, gate count. Current is still treated as a smooth flow — carriers averaged into I.',
+  },
+  {
+    id: 'transistor', size: '~100 nm', title: 'One MOSFET',
+    caption: 'The gate electrode creates a field that opens a channel — electrons drift source → drain only while the gate is on.',
+    measure: 'Nanometres (nm, 10⁻⁹ m) — the famous "process node" number (5 nm, 3 nm) lives at this scale. Visible light (400–700 nm) can no longer image it.',
+    symbols: 'V_GS, V_TH (threshold voltage), E-field across the gate oxide, channel, n+ doped source/drain.',
+  },
+  {
+    id: 'lattice', size: '~1 nm', title: 'The silicon lattice',
+    caption: 'Atoms locked in a crystal, vibrating with heat. One phosphorus dopant (orange) donates its spare electron — that is n-type silicon.',
+    measure: 'Ångströms to nanometres — Si atoms sit ~0.24 nm apart; the lattice spacing sets the scale.',
+    symbols: 'Si, P, B (dopants), covalent bonds, phonons (lattice vibration), n-type / p-type doping notation.',
+  },
+  {
+    id: 'atom', size: '~100 pm', title: 'Inside one atom',
+    caption: 'The electron is not a tiny planet — it is a probability cloud flickering around the nucleus. You are seeing where it could be found.',
+    measure: 'Picometres (pm, 10⁻¹² m) — atomic diameters run ~100–300 pm. Beyond diffraction — only scanned probes and X-rays resolve this.',
+    symbols: 'e⁻, nucleus, orbitals (s, p, d), ψ (the wavefunction — probability density, not a path), ℏ.',
+  },
+  {
+    id: 'nucleus', size: '~10 fm', title: 'The nucleus itself',
+    caption: 'Protons and neutrons bound by the strong force — and inside each nucleon, three quarks held together by gluons.',
+    measure: 'Femtometres (fm, 10⁻¹⁵ m — "fermi"). Protons are ~0.84 fm wide; the strong force dominates everything else here.',
+    symbols: 'p, n (nucleons), u/d quarks, g (gluons), QCD, binding energy E = Δmc².',
+  },
+  {
+    id: 'planck', size: '~10⁻³⁵ m', title: 'Below meaning — the Planck floor',
+    caption: 'The Planck length: below this, "position" and "distance" may stop meaning anything. Spacetime itself is thought to foam — entirely speculative: no one has ever probed this scale.',
+    measure: 'The Planck length ℓ_P ≈ 1.6×10⁻³⁵ m — built purely from ℏ, G, and c. Smaller than a proton by ~20 orders of magnitude.',
+    symbols: 'ℏ (Planck constant), G (gravity), c (light speed), ℓ_P, strings, quantum foam, loop quantum gravity — hypotheses, not observations.',
+  },
 ]
 
 const LANE_Y = [95, 150, 205]
 const GATE_Y = [80, 120, 160, 200, 240]
 const QUARK_COLORS = ['#8AE600', '#FFB86B', '#D4B8FF']
+const DOT_COUNTS = { chip: 15, gates: 16, transistor: 14, lattice: 5, atom: 34, nucleus: 3, planck: 22 }
 
 const LATTICE_ATOMS = (() => {
   const atoms = []
@@ -92,6 +129,14 @@ function Scaffold({ level, gateOn }) {
           <text x="360" y="282" textAnchor="middle" className="circuit-label tiny">quarks never appear alone — the strong force confines them</text>
         </g>
       )
+    case 'planck':
+      return (
+        <g>
+          {Array.from({ length: 9 }, (_, i) => <line key={`v${i}`} x1={70 + i * 72} y1="55" x2={70 + i * 72} y2="245" className="dive-foam-line" />)}
+          {Array.from({ length: 4 }, (_, i) => <line key={`h${i}`} x1="70" y1={55 + i * 63} x2="650" y2={55 + i * 63} className="dive-foam-line" />)}
+          <text x="360" y="282" textAnchor="middle" className="circuit-label tiny">SPECULATIVE — spacetime itself may fluctuate at this scale; nothing here has ever been observed</text>
+        </g>
+      )
     default:
       return null
   }
@@ -112,8 +157,7 @@ function DiveStage({ level, paused }) {
     return () => clearInterval(id)
   }, [level, paused])
 
-  const dotCount = level === 'chip' ? 15 : level === 'gates' ? 16 : level === 'transistor' ? 14
-    : level === 'lattice' ? 5 : level === 'atom' ? 34 : level === 'nucleus' ? 3 : 0
+  const dotCount = DOT_COUNTS[level] || 0
 
   useEffect(() => {
     let raf = 0
@@ -127,6 +171,7 @@ function DiveStage({ level, paused }) {
       if (lv === 'lattice') return Array.from({ length: n }, () => ({ x: rnd(90, 630), y: rnd(70, 230), vx: rnd(-40, 40), vy: rnd(-25, 25) }))
       if (lv === 'atom') return Array.from({ length: n }, () => ({ x: 360, y: 150, life: Math.random() }))
       if (lv === 'nucleus') return Array.from({ length: n }, (_, i) => ({ phase: (i / n) * Math.PI * 2 }))
+      if (lv === 'planck') return Array.from({ length: n }, () => ({ hx: rnd(80, 640), hy: rnd(60, 240), phase: rnd(0, 6.28), life: rnd(0.5, 2) }))
       return []
     }
     const tick = (now) => {
@@ -173,6 +218,17 @@ function DiveStage({ level, paused }) {
             p.phase += dt * 1.6
             p.x = 520 + Math.cos(p.phase) * 26 + Math.cos(p.phase * 0.7 + i) * 6
             p.y = 150 + Math.sin(p.phase) * 20 + Math.sin(p.phase * 0.9 + i * 2) * 5
+          } else if (s.level === 'planck') {
+            p.phase += dt * 3
+            p.life -= dt
+            if (p.life <= 0) {
+              p.hx = rnd(80, 640)
+              p.hy = rnd(60, 240)
+              p.life = rnd(0.4, 1.6)
+            }
+            p.x = p.hx + Math.sin(now / 180 + i * 2.9) * 8
+            p.y = p.hy + Math.cos(now / 220 + i * 1.3) * 8
+            kids[i].setAttribute('r', (2.5 + Math.sin(p.phase) * 1.8).toFixed(2))
           }
           kids[i].setAttribute('cx', p.x.toFixed(1))
           kids[i].setAttribute('cy', p.y.toFixed(1))
@@ -250,7 +306,7 @@ export default function ScaleDive({ reduceMotion = false }) {
 
   return (
     <section className="chip-die-card semi-card">
-      <div className="chip-panel-heading"><div><p className="eyebrow">SCALE DIVE · 1 CM → 10 FM</p><h2>{info.title}</h2></div>
+      <div className="chip-panel-heading"><div><p className="eyebrow">SCALE DIVE · 1 CM → 10⁻³⁵ M</p><h2>{info.title}</h2></div>
         <div className="chip-mode-toggle">
           <button className={`chip-mode ${diving ? 'active' : ''}`} onClick={() => setDiving((d) => !d)}>{diving ? 'stop' : 'dive ▸'}</button>
           <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
@@ -267,6 +323,10 @@ export default function ScaleDive({ reduceMotion = false }) {
         </div>
       </div>
       <p className="circuit-honest-note">{info.caption}</p>
+      <div className="dive-explainer">
+        <div className="dive-expl-block"><p className="eyebrow">THE MEASURE</p><p>{info.measure}</p></div>
+        <div className="dive-expl-block"><p className="eyebrow">THE SYMBOLS</p><p>{info.symbols}</p></div>
+      </div>
     </section>
   )
 }

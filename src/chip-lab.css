@@ -268,6 +268,21 @@
 .dive-scale-label:hover { border-color: rgba(138, 230, 0, 0.25); color: #9fb78a; }
 .dive-scale-label.active { border-color: #76B900; color: #8AE600; background: rgba(138, 230, 0, 0.06); }
 
+.dive-foam-line { stroke: rgba(163, 230, 53, 0.12); stroke-width: 1; stroke-dasharray: 2 4; }
+.dive-explainer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.dive-expl-block {
+  border: 1px solid rgba(138, 230, 0, 0.15);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(138, 230, 0, 0.03);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #C0C1C7;
+}
+.dive-expl-block .eyebrow { margin: 0; }
+.dive-expl-block p:last-child { margin: 6px 0 0; }
+@media (max-width: 700px) { .dive-explainer { grid-template-columns: 1fr; } }
+
 /* ---------- sandbox ---------- */
 .chip-slider-grid {
   display: grid;
