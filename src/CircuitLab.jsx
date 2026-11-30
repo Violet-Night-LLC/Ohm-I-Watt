@@ -278,8 +278,7 @@ function MicroStage({ mode, sim, params, flowMode, paused }) {
               const inSlab = s.dir < 0 ? (p.x > 470 && p.x <= 470 + slabW) : (p.x < 470 && p.x >= 470 - slabW)
               if (inSlab !== p.inSlab) {
                 p.inSlab = inSlab
-                if (inSlab) kids[i].setAttribute('fill', '#FFB86B')
-                else kids[i].removeAttribute('fill')
+                kids[i].style.fill = inSlab ? '#FFB86B' : ''
               }
             }
           }

@@ -377,7 +377,8 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
             if (p.role === 'vb') {
               kids[i].setAttribute('cx', (p.hx + Math.sin(now / 340 + i * 1.9) * 1.6).toFixed(1))
               kids[i].setAttribute('cy', (p.hy + Math.cos(now / 410 + i * 2.7) * 1.6).toFixed(1))
-              kids[i].setAttribute('fill', '#3a5a12')
+              kids[i].style.fill = '#3a5a12'
+              kids[i].style.stroke = 'none'
               kids[i].setAttribute('opacity', '1')
             } else if (p.role === 'carrier') {
               if (!p.active) { kids[i].setAttribute('opacity', '0'); continue }
@@ -394,7 +395,8 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
               }
               kids[i].setAttribute('cx', p.x.toFixed(1))
               kids[i].setAttribute('cy', p.y.toFixed(1))
-              kids[i].setAttribute('fill', '#8AE600')
+              kids[i].style.fill = '#8AE600'
+              kids[i].style.stroke = 'none'
               kids[i].setAttribute('opacity', '1')
             } else {
               if (!p.active) { kids[i].setAttribute('opacity', '0'); continue }
@@ -405,7 +407,9 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
               p.y = Math.min(vb.y1, Math.max(vb.y0, p.y + p.vy * dt))
               kids[i].setAttribute('cx', p.x.toFixed(1))
               kids[i].setAttribute('cy', p.y.toFixed(1))
-              kids[i].setAttribute('fill', '#D4B8FF')
+              kids[i].style.fill = '#0b0b0b'
+              kids[i].style.stroke = '#D4B8FF'
+              kids[i].style.strokeWidth = '1.5'
               kids[i].setAttribute('opacity', '1')
             }
           }
@@ -459,7 +463,9 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
             }
             kids[i].setAttribute('cx', p.x.toFixed(1))
             kids[i].setAttribute('cy', p.y.toFixed(1))
-            kids[i].setAttribute('fill', p.role === 'hole' ? '#D4B8FF' : '#8AE600')
+            kids[i].style.fill = p.role === 'hole' ? '#0b0b0b' : '#8AE600'
+            kids[i].style.stroke = p.role === 'hole' ? '#D4B8FF' : 'none'
+            kids[i].style.strokeWidth = p.role === 'hole' ? '1.5' : '0'
             kids[i].setAttribute('opacity', '1')
           }
           if (subRef.current) subRef.current.textContent = `${s.ds.mode} bias · recombinations: ${pool.recomb}`
@@ -495,7 +501,7 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
           <text x="60" y="30" className="circuit-label">{material.name} · T = {phys.tempK} K</text>
           <text x="60" y="48" className="circuit-label tiny">hop rate ∝ exp(−E_g/kT) — illustrative ≈ {rate.toFixed(2)}/s</text>
           <text ref={countRef} x="60" y="272" className="circuit-label small">free e⁻ in CB: 0 · holes in VB: 0</text>
-          <text x="60" y="288" className="circuit-label tiny">dim green = bound e⁻ · bright green = free e⁻ in CB · purple = hole left behind</text>
+          <text x="60" y="288" className="circuit-label tiny">dim green = bound e⁻ · bright green = free e⁻ in CB · purple ring = hole left behind</text>
         </g>
       )}
       {view === 'junction' && (
@@ -520,7 +526,7 @@ function PhysicsStage({ view, phys, paused, resetKey }) {
           <text x="360" y="248" textAnchor="middle" className="circuit-label tiny">depletion region — fixed ions, built-in field ←</text>
           <text x="60" y="30" className="circuit-label">V_bias = {phys.biasV} V · {ds.mode}{ds.mode === 'forward' ? ' — diode conducts' : ds.mode === 'reverse' ? ' — junction blocks' : ''}</text>
           <text ref={subRef} x="60" y="48" className="circuit-label tiny">…</text>
-          <text x="60" y="272" className="circuit-label small">purple = holes (p) · green = electrons (n) · orange flash = recombination</text>
+          <text x="60" y="272" className="circuit-label small">purple ring = hole (p) · solid green = electron (n) · orange flash = recombination</text>
           <text x="60" y="288" className="circuit-label tiny">fixed ion charge holds the depletion region open; bias tilts the balance</text>
         </g>
       )}
