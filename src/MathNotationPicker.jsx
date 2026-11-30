@@ -8,9 +8,32 @@ const SYMBOL_GROUPS = [
   { label: 'Calculus', symbols: [['∫', 'integral'], ['∑', 'sum'], ['∂', 'partial derivative'], ['d/dx', 'derivative with respect to x']] },
 ]
 
+const EE_SYMBOL_GROUPS = [
+  {
+    label: 'Circuit quantities',
+    symbols: [['V', 'voltage'], ['I', 'current'], ['R', 'resistance'], ['P', 'power'], ['ε', 'emf epsilon'], ['E', 'electric field'], ['q', 'charge'], ['C', 'capacitance'], ['L', 'inductance'], ['Φ', 'flux phi'], ['J', 'current density'], ['n', 'carrier concentration']],
+  },
+  {
+    label: 'Materials & semiconductors',
+    symbols: [['ρ', 'resistivity rho'], ['σ', 'conductivity sigma'], ['α', 'temperature coefficient alpha'], ['μ', 'mobility mu'], ['τ', 'relaxation time tau'], ['v_d', 'drift velocity'], ['β', 'current gain beta'], ['V_T', 'thermal voltage'], ['E_g', 'band gap energy'], ['k', 'Boltzmann constant'], ['e', 'elementary charge'], ['T', 'temperature']],
+  },
+  {
+    label: 'Units',
+    symbols: [['Ω', 'ohm'], ['V', 'volt'], ['A', 'ampere'], ['W', 'watt'], ['J', 'joule'], ['C', 'coulomb'], ['F', 'farad'], ['H', 'henry'], ['S', 'siemens'], ['Hz', 'hertz'], ['eV', 'electronvolt'], ['kWh', 'kilowatt hour']],
+  },
+]
+
 const FORMULA_GROUP = {
   label: 'Formula templates',
   symbols: [
+    ['V = IR', 'Ohm’s law', '\\(V = IR\\)'],
+    ['P = VI', 'electric power', '\\(P = VI\\)'],
+    ['R = ρL/A', 'resistance from resistivity', '\\(R = \\rho \\frac{L}{A}\\)'],
+    ['1/Req', 'parallel equivalent resistance', '\\(\\frac{1}{R_{eq}} = \\frac{1}{R_1} + \\frac{1}{R_2}\\)'],
+    ['V = ε − Ir', 'terminal voltage with internal resistance', '\\(V = \\varepsilon - Ir\\)'],
+    ['I = nqv_dA', 'drift current', '\\(I = nqv_dA\\)'],
+    ['ρ_T', 'resistivity vs temperature', '\\(\\rho_T = \\rho_0\\left[1 + \\alpha\\left(T - T_0\\right)\\right]\\)'],
+    ['I_D', 'diode equation', '\\(I_D = I_0\\left(e^{V_D/V_T} - 1\\right)\\)'],
     ['a/b', 'fraction', '\\(\\frac{}{}\\)', '\\(\\frac{}{}\\)'.indexOf('{}') + 1],
     ['xⁿ', 'power with exponent', '\\(x^{}\\)', '\\(x^{}\\)'.indexOf('{}') + 1],
     ['xₙ', 'subscript', '\\(x_{}\\)', '\\(x_{}\\)'.indexOf('{}') + 1],
@@ -49,8 +72,8 @@ export default function MathNotationPicker({ onSelect, className = '', buttonLab
   const [open, setOpen] = useState(false)
   const pickerRef = useRef(null)
   const groups = mode === 'formula'
-    ? [FORMULA_GROUP, REPEATING_DECIMAL_GROUP, NUMBER_SET_GROUP, ...SYMBOL_GROUPS]
-    : SYMBOL_GROUPS
+    ? [FORMULA_GROUP, REPEATING_DECIMAL_GROUP, NUMBER_SET_GROUP, ...EE_SYMBOL_GROUPS, ...SYMBOL_GROUPS]
+    : [...EE_SYMBOL_GROUPS, ...SYMBOL_GROUPS]
 
   useEffect(() => {
     function closeOnOutside(event) {
