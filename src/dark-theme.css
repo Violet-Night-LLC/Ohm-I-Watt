@@ -355,3 +355,15 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .tutor-attachments-label{color:#76B900}
 .tutor-attachment{border-color:#333}
 .tutor-message-images img{border-color:#333}
+
+.solver-analyzer{background:#1A1A1A;border-color:#333}
+.solver-analyzer-row textarea{background:#141414;border-color:#333;color:#DDD}
+.solver-analysis{border-color:#333}
+.solver-analysis-head strong{color:#DDD}
+.solver-analysis-chip.strong{background:rgba(118,185,0,.14);color:#76B900}
+.solver-analysis-chip.likely{background:rgba(200,160,60,.14);color:#C8A03C}
+.solver-analysis-alt{color:#888}
+.solver-analysis-alt button{color:#76B900}
+.solver-principles li{color:#BBB}
+.solver-given{background:#141414;border-color:#333;color:#CCC}
+.solver-analysis-none,.solver-analysis-note{color:#888}

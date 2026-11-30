@@ -24,6 +24,7 @@
 - Inference history is stored locally in `ohmiwatt-inference-history`; tutor conversations themselves are not persisted.
 - Tutor turns stream from `/api/agent/stream`; Stop and conversation rewind abort the local inference, while revising a prompt removes all later turns from the in-memory chat.
 - If an older local API responds without inference metrics, the UI shows an explicitly approximate client-side tokens-per-second estimate until the API is restarted.
+- The Solver Lab analyzes pasted word problems locally: `src/problemClassifier.js` scores keyword/unit patterns per solver mode and extracts `symbol = value` givens (unit-aware, SI-normalized), then `suggestInput` pre-fills the deterministic solver format — no LLM in the solve path.
 - Matrix operations live in the pure helpers in `src/matrix.js` and should remain independently testable.
 - Reading progress is stored locally under `ohmiwatt-course-progress`.
 - The Chip Lab top-level page (`src/ChipDesignLab.jsx`, lazy-loaded, styles in `src/chip-lab.css`) is a fully offline interactive: die explorer, CPU/GPU datapath animation, and a design sandbox. Its content and physics constants live in `src/data/chipDesign.js`; sandbox numbers are intentionally approximate and labelled as such.

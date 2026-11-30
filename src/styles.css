@@ -104,3 +104,25 @@ h1,h2,p{margin-top:0}
 .tutor-attachment button{position:absolute;top:1px;right:1px;width:15px;height:15px;border:0;border-radius:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
 .tutor-message-images{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
 .tutor-message-images img{max-width:220px;max-height:150px;border:1px solid #e4ead6;border-radius:6px;display:block}
+
+.solver-analyzer{margin:0 0 14px;padding:12px 13px;border:1px solid #eeefe8;border-radius:9px;background:#fbfcf8}
+.solver-analyzer-row{display:flex;gap:9px;align-items:flex-end}
+.solver-analyzer-row textarea{flex:1;min-height:52px;padding:8px 9px;border:1px solid #e9eae4;border-radius:6px;resize:vertical;color:#4a4d43;font-size:10px;line-height:1.5;font-family:inherit}
+.solver-analyzer-row .button{min-height:32px;font-size:9px;flex:none}
+.solver-analysis{margin-top:11px;padding-top:11px;border-top:1px solid #eeefe8}
+.solver-analysis-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.solver-analysis-head strong{font-size:12px;color:#45483f}
+.solver-analysis-chip{padding:2px 7px;border-radius:5px;font-size:8px;font-weight:700;letter-spacing:.5px}
+.solver-analysis-chip.strong{background:#eaf3d8;color:#5d7a35}
+.solver-analysis-chip.likely{background:#f4f0dd;color:#8a7440}
+.solver-analysis-alt{font-size:9px;color:#92948b}
+.solver-analysis-alt button{border:0;background:none;color:#6d7a5a;font-size:9px;text-decoration:underline;cursor:pointer;padding:0 2px}
+.solver-principles{margin:9px 0 0;padding-left:17px}
+.solver-principles li{font-size:10px;line-height:1.6;color:#66695f;margin-bottom:3px}
+.solver-formulas{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}
+.solver-givens{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.solver-givens-label{font:8px var(--mono);letter-spacing:.7px;color:#a2a39a;margin-right:3px}
+.solver-given{padding:3px 8px;border:1px solid #e4ead6;border-radius:5px;background:#fff;font:9px var(--mono);color:#61645a}
+.solver-apply{margin-top:11px;min-height:32px;font-size:9px}
+.solver-analysis-none{padding:4px 0 2px;font-size:9px;color:#92948b;font-style:italic}
+.solver-analysis-note{margin:6px 0 0;font-size:9px;color:#92948b;font-style:italic}

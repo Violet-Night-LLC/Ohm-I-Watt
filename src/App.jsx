@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createAppliedProblem, createProblem, solveMathInput } from './math.js'
+import { classifyProblem } from './problemClassifier.js'
 import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import { prepareMathPreviewContent } from './math-markdown.js'
 import { askOllamaStream, checkOllama, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
@@ -1067,7 +1068,16 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
 
 function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, skills, speechRate = 1 }) {
   const [input, setInput] = useState('')
+  const [wordProblem, setWordProblem] = useState('')
+  const [analysis, setAnalysis] = useState(null)
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
+  function analyze() {
+    setAnalysis(classifyProblem(wordProblem))
+  }
+  function applyAnalysis(domain) {
+    setMode(domain)
+    setInput(analysis?.best?.mode === domain && analysis.suggestion ? analysis.suggestion.input : SOLVER_EXAMPLES[domain] || '')
+  }
   function readSteps() {
     if (!result || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
@@ -1081,6 +1091,31 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
       <div className="solver-layout">
         <section className="solver-card">
           <div className="solver-heading"><span className="solver-icon">Ω</span><div><p className="eyebrow">YOUR PERSONAL PHYSICS HELPER</p><h2>What are you working on?</h2></div></div>
+          <section className="solver-analyzer">
+            <label className="solver-label" htmlFor="solver-word-problem">Paste a word problem — identify the physics first</label>
+            <div className="solver-analyzer-row">
+              <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it." />
+              <button className="button button-subtle" type="button" onClick={analyze} disabled={wordProblem.trim().length < 8}>Identify <Icon name="arrow" size={14} /></button>
+            </div>
+            {analysis && (analysis.best ? (
+              <div className="solver-analysis" aria-live="polite">
+                <div className="solver-analysis-head">
+                  <span className={`solver-analysis-chip ${analysis.confidence}`}>{analysis.confidence === 'strong' ? 'Strong match' : 'Likely match'}</span>
+                  <strong>{analysis.best.mode}</strong>
+                  {analysis.matches.length > 1 && <span className="solver-analysis-alt">also possible: {analysis.matches.slice(1).map((m) => <button key={m.mode} type="button" onClick={() => applyAnalysis(m.mode)}>{m.mode}</button>)}</span>}
+                </div>
+                <ul className="solver-principles">{analysis.best.principles.map((principle) => <li key={principle}>{principle}</li>)}</ul>
+                <div className="solver-formulas">{analysis.best.formulas.map((formula) => <MathDisplay key={formula} latex={formula} displayMode />)}</div>
+                {analysis.givens.length > 0 && <div className="solver-givens"><span className="solver-givens-label">EXTRACTED GIVENS</span>{analysis.givens.map((given, index) => <span className="solver-given" key={index} title={given.raw}>{given.sym} = {given.value}</span>)}</div>}
+                <button className="button button-primary solver-apply" type="button" onClick={() => applyAnalysis(analysis.best.mode)}>
+                  {analysis.suggestion ? 'Use this topic & values' : 'Use this topic'} <Icon name="arrow" size={14} />
+                </button>
+                {!analysis.suggestion && <p className="solver-analysis-note">No complete variable set found — the example format is loaded; fill in your values.</p>}
+              </div>
+            ) : (
+              <div className="solver-analysis solver-analysis-none" aria-live="polite">No confident match — pick a topic below, or rephrase the problem with more physics terms.</div>
+            ))}
+          </section>
           <div className="solver-modes" role="group" aria-label="Physics topic">{skills.map((item) => <button key={item.name} className={`solver-mode ${mode === item.name ? 'active' : ''}`} onClick={() => setMode(item.name)} aria-pressed={mode === item.name}><span className={`topic-symbol ${item.tone}`}>{item.icon}</span>{item.name}</button>)}</div>
           <form onSubmit={(event) => { event.preventDefault(); onSolve(input) }}>
             <label className="solver-label" htmlFor="physics-problem">Your problem</label>
