@@ -282,7 +282,7 @@ const PHYS_CAPTIONS = {
   junction: 'Doped regions meet at a depletion zone held open by fixed ions. Forward bias narrows it and carriers stream across, recombining at the junction; reverse bias widens it and current stops.',
 }
 
-function PhysicsStage({ view, phys, paused }) {
+function PhysicsStage({ view, phys, paused, resetKey }) {
   const layerRef = useRef(null)
   const flashRef = useRef(null)
   const countRef = useRef(null)
@@ -479,7 +479,7 @@ function PhysicsStage({ view, phys, paused }) {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [view])
+  }, [view, resetKey])
 
   const ionRows = [0, 1, 2, 3, 4]
   return (
@@ -538,6 +538,7 @@ function PhysicsLab({ reduceMotion = false }) {
   const [view, setView] = useState('bandgap')
   const [phys, setPhys] = useState(PHYS_DEFAULTS)
   const [paused, setPaused] = useState(false)
+  const [resetKey, setResetKey] = useState(0)
   const set = (key) => (event) => setPhys((c) => ({ ...c, [key]: Number(event.target.value) }))
   const ds = depletionState(phys.biasV)
   const material = semiMaterial(phys.materialId)
@@ -547,9 +548,10 @@ function PhysicsLab({ reduceMotion = false }) {
         <div className="chip-mode-toggle" role="tablist" aria-label="Physics view">
           {PHYS_VIEWS.map((v) => <button key={v.id} role="tab" aria-selected={view === v.id} className={`chip-mode ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>{v.label}</button>)}
           <button className={`chip-mode ${paused || reduceMotion ? 'active' : ''}`} onClick={() => setPaused((p) => !p)}>{paused || reduceMotion ? '▶' : '⏸'}</button>
+          <button className="chip-mode" onClick={() => setResetKey((k) => k + 1)} title="Reset animation">↺</button>
         </div>
       </div>
-      <PhysicsStage view={view} phys={phys} paused={paused || reduceMotion} />
+      <PhysicsStage view={view} phys={phys} paused={paused || reduceMotion} resetKey={resetKey} />
       <div className="chip-slider-grid semi-sliders">
         {view === 'bandgap' ? (
           <>
