@@ -622,6 +622,7 @@ export function resolveAssignments(expression) {
   for (const match of expression.matchAll(pattern)) assigns[match[1]] = match[2].trim()
   const values = {}
   const resolved = []
+  const raw = { ...assigns }
   let guard = 30
   while (guard-- > 0) {
     const pending = Object.keys(assigns).filter((key) => !(key in values))
@@ -646,7 +647,109 @@ export function resolveAssignments(expression) {
     }
     if (!progressed) break
   }
-  return { values, resolved }
+  return { values, resolved, raw }
+}
+
+function quantityOf(expr, values) {
+  let sub = String(expr)
+  for (const [key, val] of Object.entries(values)) {
+    sub = sub.replace(new RegExp(`(?<![\\d.A-Za-zβ])${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\dA-Za-zβ])`, 'g'), `(${val})`)
+  }
+  const ids = []
+  for (const match of sub.matchAll(/[A-Za-zβ][A-Za-z0-9_β]*/g)) {
+    if (/[\d.]/.test(sub[match.index - 1] || '')) continue
+    ids.push(match[0])
+  }
+  const uniq = [...new Set(ids)]
+  if (uniq.length > 1) return null
+  if (uniq.length === 1) {
+    sub = sub.replace(new RegExp(`(?<![\\d.A-Za-zβ])${uniq[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\dA-Za-zβ])`, 'g'), '(1)')
+  }
+  if (!/^[\d.eE+\-*/()\s]+$/.test(sub)) return null
+  const coef = Function(`"use strict"; return (${sub})`)()
+  return typeof coef === 'number' && Number.isFinite(coef) ? { coef, sym: uniq[0] || null } : null
+}
+
+function parseNet(text) {
+  const tokens = String(text).match(/\|\||[A-Za-zβ][A-Za-z0-9_β]*|\d+(?:\.\d+)?|[()+]/g) || []
+  let pos = 0
+  const peek = () => tokens[pos]
+  function parseFactor() {
+    const token = tokens[pos++]
+    if (token === undefined) throw new Error('The network expression ends unexpectedly.')
+    if (token === '(') {
+      const node = parseExpr()
+      if (tokens[pos] !== ')') throw new Error('Unbalanced parenthesis in the network expression.')
+      pos++
+      return node
+    }
+    if (/^\d/.test(token)) return { num: parseFloat(token) }
+    return { ref: token }
+  }
+  function parseTerm() {
+    let node = parseFactor()
+    while (peek() === '||') { pos++; node = { op: '||', children: [node, parseFactor()] } }
+    return node
+  }
+  function parseExpr() {
+    let node = parseTerm()
+    while (peek() === '+') { pos++; node = { op: '+', children: [node, parseTerm()] } }
+    return node
+  }
+  const tree = parseExpr()
+  if (pos < tokens.length) throw new Error('Could not parse the network — check the brackets and symbols.')
+  return tree
+}
+
+function netResistance(node, quant) {
+  if (node.num !== undefined) return node.num
+  if (node.ref) {
+    const q = quant[node.ref]
+    if (!q) throw new Error(`Unknown element ${node.ref} in the network — give it a value first.`)
+    return q.coef
+  }
+  const kids = node.children.map((child) => netResistance(child, quant))
+  return node.op === '+' ? kids.reduce((sum, r) => sum + r, 0) : 1 / kids.reduce((sum, r) => sum + 1 / r, 0)
+}
+
+function netDistrib(node, quant, V, out) {
+  if (node.num !== undefined) return
+  if (node.ref) {
+    const R = quant[node.ref].coef
+    out[node.ref] = { V, I: V / R, P: (V * V) / R }
+    return
+  }
+  const R = netResistance(node, quant)
+  for (const child of node.children) {
+    const Rc = netResistance(child, quant)
+    netDistrib(child, quant, node.op === '+' ? V * (Rc / R) : V, out)
+  }
+}
+
+function describeNet(node, kind) {
+  if (node.ref) return node.ref
+  if (node.num !== undefined) return String(node.num)
+  const joiner = node.op === '+' ? ' in series with ' : ' in parallel with '
+  return node.children.map((child) => (child.children ? `(${describeNet(child)})` : describeNet(child))).join(joiner)
+}
+
+function niceFrac(x) {
+  const round = Math.round(x)
+  if (Math.abs(x - round) < 1e-9) return { n: round, d: 1 }
+  for (let d = 2; d <= 64; d++) {
+    const n = Math.round(x * d)
+    if (Math.abs(x - n / d) < 1e-9) return { n, d }
+  }
+  return null
+}
+
+function renderCoefUnit(coef, unit) {
+  if (!unit) return formatNumber(coef)
+  const frac = niceFrac(coef)
+  if (!frac) return `${formatNumber(coef)}·${unit}`
+  if (frac.d === 1) return frac.n === 1 ? unit : `${frac.n}·${unit}`
+  if (frac.n === 1 && !unit.includes('/') && !unit.includes('·')) return `${unit}/${frac.d}`
+  return `(${frac.n}/${frac.d})·${unit}`
 }
 
 export function solveMathInput(mode, input) {
@@ -761,51 +864,151 @@ export function solveMathInput(mode, input) {
 
   if (mode === 'Series/Parallel') {
     const topology = /\bseries\b/i.test(expression) ? 'series' : /\bparallel\b/i.test(expression) ? 'parallel' : null
-    const { values, resolved } = resolveAssignments(expression)
-    const resistorKeys = Object.keys(values).filter((key) => /^R\d+$/i.test(key)).sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10))
-    const resistors = resistorKeys.map((key) => values[key])
-    if (resistors.length < 2) {
-      throw new Error('Try a format like "R1 = 10, R2 = 20, parallel, V = 12" — you can also relate resistors, e.g. "R2 = 2*R1"')
+    const { values, resolved, raw } = resolveAssignments(expression)
+    const quant = {}
+    for (const [name, expr] of Object.entries(raw)) {
+      const q = quantityOf(expr, values)
+      if (q) quant[name] = q
     }
-    const supplyV = values.V ?? values.emf ?? values.E ?? null
-    const supplyI = values.I ?? null
+    const usedSyms = new Set(Object.values(quant).map((q) => q.sym).filter(Boolean))
+    const resistorKeys = Object.keys(quant)
+      .filter((key) => /^R\d+$/i.test(key) && !usedSyms.has(key))
+      .sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10))
+    const netRaw = raw.net ?? raw.network ?? raw.Net ?? null
+    const symbolic = Boolean(netRaw) || resistorKeys.some((key) => quant[key].sym !== null)
+    const supplyV = quant.V ?? quant.emf ?? quant.E ?? quant.VAB ?? null
+    const supplyI = quant.I ?? null
+    if (resistorKeys.length < 2 && !netRaw) {
+      throw new Error('Try a format like "R1 = 10, R2 = 20, parallel, V = 12" — or a network like "net = R1 || (R2 + R3), R1 = 2*R0, R2 = R0, R3 = R0, P1 = P0, find P3"')
+    }
+    const resistors = resistorKeys.map((key) => quant[key].coef)
     const kind = topology || (resistors.length === 2 ? 'parallel' : 'series')
     const steps = []
     const derived = resolved.filter((entry) => /[A-Za-zβ*+\-/]/.test(entry.expr))
     if (derived.length) {
       steps.push(`Resolve the related resistors: ${derived.map((entry) => `$${entry.name} = ${entry.expr} = ${formatNumber(entry.value)}$`).join(', ')}.`)
     }
-    let Req
-    if (kind === 'series') {
-      Req = resistors.reduce((sum, r) => sum + r, 0)
-      steps.push(`For series resistors: $R_{\\text{eq}} = ${resistorKeys.join(' + ')} = ${formatNumber(Req)}\\,\\Omega$.`)
+    const numeric = !symbolic
+
+    if (numeric) {
+      const supplyVn = supplyV && !supplyV.sym ? supplyV.coef : null
+      const supplyIn = supplyI && !supplyI.sym ? supplyI.coef : null
+      let Req
+      if (kind === 'series') {
+        Req = resistors.reduce((sum, r) => sum + r, 0)
+        steps.push(`For series resistors: $R_{\\text{eq}} = ${resistorKeys.join(' + ')} = ${formatNumber(Req)}\\,\\Omega$.`)
+      } else {
+        Req = 1 / resistors.reduce((sum, r) => sum + 1 / r, 0)
+        steps.push(resistors.length === 2
+          ? `For two parallel resistors: $R_{\\text{eq}} = \\frac{${resistors[0]} \\times ${resistors[1]}}{${resistors[0]} + ${resistors[1]}} = ${formatNumber(Req)}\\,\\Omega$.`
+          : `For parallel resistors: $\\frac{1}{R_{\\text{eq}}} = ${resistors.map((r) => `\\frac{1}{${formatNumber(r)}}`).join(' + ')}$, so $R_{\\text{eq}} = ${formatNumber(Req)}\\,\\Omega$.`)
+      }
+      let answer = `R_eq = ${formatNumber(Req)} Ω (${kind})`
+      if (supplyVn == null && supplyIn == null) {
+        steps.push(kind === 'series'
+          ? 'In series, every resistor carries the same current and the voltages add up to the supply voltage.'
+          : 'In parallel, every resistor sees the same voltage and the branch currents add up to the supply current.')
+        steps.push('Add a supply to also get currents and per-resistor quantities — e.g. ", V = 12" or ", I = 2".')
+      }
+      if (supplyVn != null || supplyIn != null) {
+        const totalI = supplyIn != null ? supplyIn : supplyVn / Req
+        const totalV = supplyVn != null ? supplyVn : supplyIn * Req
+        if (supplyVn != null) steps.push(`Total current from the supply: $I = V / R_{\\text{eq}} = ${supplyVn} / ${formatNumber(Req)} = ${formatNumber(totalI)}\\,\\mathrm{A}$.`)
+        else steps.push(`Voltage across the network: $V = I \\times R_{\\text{eq}} = ${supplyIn} \\times ${formatNumber(Req)} = ${formatNumber(totalV)}\\,\\mathrm{V}$.`)
+        const branchLines = kind === 'series'
+          ? resistorKeys.slice(0, 4).map((key, i) => `$V_{${key}} = I \\times ${key} = ${formatNumber(totalI * resistors[i])}\\,\\mathrm{V}$`)
+          : resistorKeys.slice(0, 4).map((key, i) => `$I_{${key}} = V / ${key} = ${formatNumber(totalV / resistors[i])}\\,\\mathrm{A}$`)
+        steps.push(`Per-${kind === 'series' ? 'resistor voltage' : 'branch current'}: ${branchLines.join(', ')}${resistorKeys.length > 4 ? ' …' : ''}.`)
+        answer = supplyVn != null
+          ? `R_eq = ${formatNumber(Req)} Ω (${kind}), I = ${formatNumber(totalI)} A`
+          : `R_eq = ${formatNumber(Req)} Ω (${kind}), V = ${formatNumber(totalV)} V`
+      }
+      return { skill: mode, answer, steps }
+    }
+
+    // symbolic / mixed-network path: coefficient arithmetic in the base unit
+    const baseSyms = [...new Set(resistorKeys.map((key) => quant[key].sym).filter(Boolean))]
+    if (baseSyms.length > 1) throw new Error('Stick to one base unit — express every resistor as a multiple of the same symbol, e.g. R0.')
+    const baseSym = baseSyms[0] || null
+    const unitR = baseSym || 'Ω'
+    let tree
+    if (netRaw) {
+      tree = parseNet(netRaw)
     } else {
-      Req = 1 / resistors.reduce((sum, r) => sum + 1 / r, 0)
-      steps.push(resistors.length === 2
-        ? `For two parallel resistors: $R_{\\text{eq}} = \\frac{${resistors[0]} \\times ${resistors[1]}}{${resistors[0]} + ${resistors[1]}} = ${formatNumber(Req)}\\,\\Omega$.`
-        : `For parallel resistors: $\\frac{1}{R_{\\text{eq}}} = ${resistors.map((r) => `\\frac{1}{${formatNumber(r)}}`).join(' + ')}$, so $R_{\\text{eq}} = ${formatNumber(Req)}\\,\\Omega$.`)
+      tree = { op: kind === 'series' ? '+' : '||', children: resistorKeys.map((ref) => ({ ref })) }
     }
-    let answer = `R_eq = ${formatNumber(Req)} Ω (${kind})`
-    if (supplyV == null && supplyI == null) {
-      steps.push(kind === 'series'
-        ? 'In series, every resistor carries the same current and the voltages add up to the supply voltage.'
-        : 'In parallel, every resistor sees the same voltage and the branch currents add up to the supply current.')
-      steps.push('Add a supply to also get currents and per-resistor quantities — e.g. ", V = 12" or ", I = 2".')
+    const leafRefs = []
+    const collect = (node) => { if (node.ref) leafRefs.push(node.ref); (node.children || []).forEach(collect) }
+    collect(tree)
+    const Req = netResistance(tree, quant)
+    steps.push(netRaw
+      ? `Network: ${describeNet(tree)}. Equivalent: $R_{\\text{eq}} = ${formatNumber(Req)}\\,${baseSym || '\\Omega'}$.`
+      : `${kind === 'series' ? 'Series' : 'Parallel'} network: $R_{\\text{eq}} = ${formatNumber(Req)}\\,${baseSym || '\\Omega'}$.`)
+
+    const findMatch = expression.match(/\bfind\s*[:=]?\s*([A-Za-z][\w]*)/i) || expression.match(/,\s*([A-Za-z][\w]*)\s*=\s*\?\s*$/)
+    const find = findMatch ? findMatch[1] : null
+    const powerRef = leafRefs.map((ref) => ({ pk: `P${ref.slice(1)}`, ref })).find((entry) => quant[entry.pk])
+
+    const out = {}
+    let uP = '', uI = '', uV = '', factor = { P: 1, I: 1, V: 1 }
+    let modeLabel = ''
+    if (powerRef) {
+      netDistrib(tree, quant, 1, out)
+      const pkNorm = out[powerRef.ref].P
+      const refQ = quant[powerRef.pk]
+      uP = refQ.sym || ''
+      for (const ref of leafRefs) out[ref] = { V: out[ref].V, I: out[ref].I, P: (out[ref].P / pkNorm) * refQ.coef }
+      modeLabel = `Normalize with the supply at 1: powers come out as fractions of ${powerRef.pk}${refQ.sym ? ` (= ${refQ.sym})` : ''}.`
+    } else if (supplyV) {
+      netDistrib(tree, quant, 1, out)
+      const sym = supplyV.sym
+      uV = sym || 'V'; uI = sym ? `${sym}/${unitR}` : 'A'; uP = sym ? `${sym}^2/${unitR}` : 'W'
+      factor = { P: supplyV.coef ** 2, I: supplyV.coef, V: supplyV.coef }
+      modeLabel = sym ? `Normalize with the supply at 1 — scale each result by ${sym}.` : ''
+    } else if (supplyI) {
+      netDistrib(tree, quant, Req, out)
+      const sym = supplyI.sym
+      uI = sym || 'A'; uV = sym ? `${sym}·${unitR}` : 'V'; uP = sym ? `${sym}^2·${unitR}` : 'W'
+      factor = { P: supplyI.coef ** 2, I: supplyI.coef, V: supplyI.coef }
+      modeLabel = sym ? `Normalize with the total current at 1 — scale each result by ${sym}.` : ''
+    } else {
+      netDistrib(tree, quant, 1, out)
     }
-    if (supplyV != null || supplyI != null) {
-      const totalI = supplyI != null ? supplyI : supplyV / Req
-      const totalV = supplyV != null ? supplyV : supplyI * Req
-      if (supplyV != null) steps.push(`Total current from the supply: $I = V / R_{\\text{eq}} = ${supplyV} / ${formatNumber(Req)} = ${formatNumber(totalI)}\\,\\mathrm{A}$.`)
-      else steps.push(`Voltage across the network: $V = I \\times R_{\\text{eq}} = ${supplyI} \\times ${formatNumber(Req)} = ${formatNumber(totalV)}\\,\\mathrm{V}$.`)
-      const branchLines = kind === 'series'
-        ? resistorKeys.slice(0, 4).map((key, i) => `$V_{${key}} = I \\times ${key} = ${formatNumber(totalI * resistors[i])}\\,\\mathrm{V}$`)
-        : resistorKeys.slice(0, 4).map((key, i) => `$I_{${key}} = V / ${key} = ${formatNumber(totalV / resistors[i])}\\,\\mathrm{A}$`)
-      steps.push(`Per-${kind === 'series' ? 'resistor voltage' : 'branch current'}: ${branchLines.join(', ')}${resistorKeys.length > 4 ? ' …' : ''}.`)
-      answer = supplyV != null
-        ? `R_eq = ${formatNumber(Req)} Ω (${kind}), I = ${formatNumber(totalI)} A`
-        : `R_eq = ${formatNumber(Req)} Ω (${kind}), V = ${formatNumber(totalV)} V`
+    if (modeLabel) steps.push(modeLabel)
+
+    const perLeaf = leafRefs.slice(0, 4).map((ref) => `$${ref.replace('R', 'P_')} = ${renderCoefUnit(out[ref].P * factor.P, uP)}$`)
+    if (powerRef || supplyV || supplyI) steps.push(`Element powers: ${perLeaf.join(', ')}${leafRefs.length > 4 ? ' …' : ''}.`)
+
+    const itotCoef = (supplyI ? 1 : 1 / Req) * (supplyI ? supplyI.coef : supplyV ? supplyV.coef : 1)
+    const resolveTarget = (name) => {
+      const mp = name.match(/^[Pp](\d+)$/)
+      if (mp && out[`R${mp[1]}`]) return { label: `P${mp[1]}`, coef: out[`R${mp[1]}`].P * factor.P, unit: uP }
+      const mi = name.match(/^[Ii](\d+)$/)
+      if (mi && out[`R${mi[1]}`]) return { label: `I${mi[1]}`, coef: out[`R${mi[1]}`].I * factor.I, unit: uI }
+      const mv = name.match(/^[Vv](\d+)$/)
+      if (mv && out[`R${mv[1]}`]) return { label: `V${mv[1]}`, coef: out[`R${mv[1]}`].V * factor.V, unit: uV }
+      if (/^r(eq|total|t|_\w+)?$/i.test(name)) return { label: 'R_eq', coef: Req, unit: baseSym || 'Ω' }
+      if (/^(itotal|it|isupply)$/i.test(name)) return { label: 'I_total', coef: itotCoef, unit: uI || 'A' }
+      if (/^(ptotal|pt|p)$/i.test(name)) {
+        const total = leafRefs.reduce((sum, ref) => sum + out[ref].P, 0)
+        return { label: 'P_total', coef: total * factor.P, unit: uP || 'W' }
+      }
+      return null
     }
-    return { skill: mode, answer, steps }
+
+    if (find) {
+      if (powerRef && !/^[Pp]\d+$|^r(eq|total|t|_\w+)?$|^(ptotal|pt|p)$/i.test(find)) {
+        throw new Error('With a power reference (Pn = P0) I can only report powers — use V = … or I = … for voltage or current answers.')
+      }
+      const target = resolveTarget(find)
+      if (!target) throw new Error(`I can't find "${find}" in this network — try find P3, I2, V1, Req, Itotal, or Ptotal.`)
+      const rendered = renderCoefUnit(target.coef, target.unit === 'Ω' && !baseSym ? 'Ω' : target.unit === 'W' ? '' : target.unit)
+      steps.push(`Answer: $${target.label} = ${rendered}$.`)
+      return { skill: mode, answer: `${target.label} = ${rendered}`, steps }
+    }
+    const reqRendered = renderCoefUnit(Req, baseSym || 'Ω')
+    steps.push('Add a target like ", find P3" or ", find I2" to name the quantity you want.')
+    return { skill: mode, answer: `R_eq = ${reqRendered}`, steps }
   }
 
   if (mode === 'Drift Velocity') {

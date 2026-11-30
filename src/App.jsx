@@ -67,7 +67,7 @@ const FALLBACK_APPLIED_FIELDS = [
 const SOLVER_EXAMPLES = {
   "Ohm's Law": 'V = 12, R = 6',
   Power: 'V = 12, I = 2',
-  'Series/Parallel': 'R1 = 10, R2 = 20, parallel, V = 12',
+  'Series/Parallel': 'net = R1 || (R2 + R3), R1 = 10, R2 = 20, R3 = 30, V = 12',
   'Drift Velocity': 'n = 8.5e28, A = 1e-6, I = 5',
   'Carrier Concentration': 'Nd = 1e16, ni = 1.5e10',
   'Diode Equation': 'I0 = 1e-12, V = 0.7, n = 1',
@@ -1072,6 +1072,8 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [analysis, setAnalysis] = useState(null)
   const [extracting, setExtracting] = useState(false)
   const [extractNote, setExtractNote] = useState('')
+  const [analyzerImage, setAnalyzerImage] = useState('')
+  const analyzerFileRef = useRef(null)
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
   function analyze() {
     setAnalysis(classifyProblem(wordProblem))
@@ -1080,6 +1082,20 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
     setMode(domain)
     setInput(analysis?.best?.mode === domain && analysis.suggestion ? analysis.suggestion.input : SOLVER_EXAMPLES[domain] || '')
   }
+  async function attachAnalyzerImage(fileList) {
+    const file = [...(fileList || [])].find((item) => item.type.startsWith('image/'))
+    if (!file) return
+    try {
+      setAnalyzerImage(await readImageFile(file))
+    } catch {
+      setExtractNote('Could not read that image — try a PNG or JPEG file.')
+    }
+  }
+  function pasteAnalyzerImage(event) {
+    const files = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
+    if (!files.length) return
+    attachAnalyzerImage(files)
+  }
   async function extractWithModel() {
     const target = analysis?.best?.mode || mode
     setExtracting(true)
@@ -1087,9 +1103,14 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
     try {
       const status = await checkOllama()
       if (!status.connected) throw new Error('Ollama is not connected — start it and try again.')
-      const chosen = preferredTutorModel(status.models, localStorage.getItem('ohmiwatt-ollama-model') || '')
-      if (!chosen) throw new Error('No local model is installed to extract variables.')
-      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target })
+      const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
+      const chosen = analyzerImage
+        ? (status.models.find((item) => item.name === saved && item.vision)?.name
+          || status.models.find((item) => item.vision)?.name
+          || '')
+        : preferredTutorModel(status.models, saved)
+      if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
+      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined })
       setMode(target)
       setInput(result.extraction)
       try {
@@ -1120,12 +1141,15 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
           <section className="solver-analyzer">
             <label className="solver-label" htmlFor="solver-word-problem">Paste a word problem — identify the physics first</label>
             <div className="solver-analyzer-row">
-              <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it." />
+              <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} onPaste={pasteAnalyzerImage} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it. You can also paste a screenshot of the problem." />
               <button className="button button-subtle" type="button" onClick={analyze} disabled={wordProblem.trim().length < 8}>Identify <Icon name="arrow" size={14} /></button>
             </div>
+            {analyzerImage && <div className="solver-analyzer-image"><img src={analyzerImage} alt="Problem diagram to send to the extraction model" /><button type="button" onClick={() => setAnalyzerImage('')} aria-label="Remove attached diagram">×</button><span>The diagram goes to a vision model so it can read the circuit topology.</span></div>}
+            <input ref={analyzerFileRef} type="file" accept="image/*" hidden onChange={(event) => { attachAnalyzerImage(event.target.files); event.target.value = '' }} />
             <div className="solver-analyzer-actions">
               <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={wordProblem.trim().length < 8 || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
-              <span className="solver-analyzer-hint">The model only reads the problem and writes solver variables — the lab still does the math.</span>
+              <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a problem figure or circuit diagram — a vision model will read the topology"><Icon name="image" size={14} /> Attach diagram</button>
+              <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
             {extractNote && <p className="solver-analysis-note" role="status">{extractNote}</p>}
             {analysis && (analysis.best ? (

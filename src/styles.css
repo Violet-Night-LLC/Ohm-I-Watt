@@ -130,3 +130,8 @@ h1,h2,p{margin-top:0}
 .solver-analyzer-actions{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .solver-analyzer-actions .button{min-height:28px;font-size:8.5px}
 .solver-analyzer-hint{font-size:8.5px;color:#a2a39a;font-style:italic}
+.solver-analyzer-image{display:flex;align-items:center;gap:10px;margin-top:8px;padding:7px 10px;border:1px solid #e4ead6;border-radius:8px;background:#fbfcf6}
+.solver-analyzer-image img{width:96px;max-height:64px;object-fit:contain;border-radius:5px;border:1px solid #ecefe0;background:#fff}
+.solver-analyzer-image button{flex-shrink:0;width:20px;height:20px;border-radius:50%;border:1px solid #dfe4cf;background:#fff;color:#84877d;cursor:pointer;font-size:12px;line-height:1;padding:0}
+.solver-analyzer-image button:hover{border-color:#c74b16;color:#c74b16}
+.solver-analyzer-image span{font-size:8.5px;color:#92948b;font-style:italic;line-height:1.5}

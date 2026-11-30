@@ -67,6 +67,13 @@ test('local tutor API validates inputs before forwarding to Ollama', async (t) =
   })
   assert.equal(unknownMode.status, 400)
 
+  const badExtractImage = await fetch(extractEndpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'local-model:latest', problem: 'A 12 V battery drives a 6 ohm resistor.', mode: "Ohm's Law", image: 'not base64!!' }),
+  })
+  assert.equal(badExtractImage.status, 400)
+
   const invalidWalkthrough = await fetch(endpoint.replace('/api/tutor', '/api/agent/stream'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

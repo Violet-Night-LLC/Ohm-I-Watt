@@ -113,11 +113,11 @@ export async function askOllamaStream({ model, messages, context = '', walkthrou
   return { ...completedResponse, message: completedResponse.message || streamedMessage }
 }
 
-export async function extractSolverInput({ model, problem, mode }) {
+export async function extractSolverInput({ model, problem, mode, image }) {
   const response = await fetch('/api/extract', {
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, problem, mode }),
+    body: JSON.stringify({ model, problem, mode, ...(image ? { image } : {}) }),
     signal: AbortSignal.timeout(95000),
   })
   const payload = await readJsonResponse(response, 'The extraction API')

@@ -41,8 +41,8 @@ const EXTRACTION_SPECS = {
     example: 'Problem: A device draws 2 A at 12 V. Find the power dissipated.\nV = 12, I = 2',
   },
   'Series/Parallel': {
-    spec: 'R1 = <ohms>, R2 = <ohms>[, R3 = <ohms>...], then the word series or parallel, and optionally a supply V = <volts> or I = <amps>. Related resistors may be expressions like R2 = 2*R1',
-    example: 'Problem: A 4 ohm and a 12 ohm resistor are wired in parallel across a 6 V battery.\nR1 = 4, R2 = 12, parallel, V = 6',
+    spec: 'R1 = <ohms or expression like 2*R0>, R2 = <...>[, R3 = ...], then either the word series or parallel OR net = <network expression using + for series and || for parallel, e.g. net = R1 || (R2 + R3)>. Optionally a supply V = <volts or V0>, I = <amps or I0>, or a power reference Pn = <P0>, and find <target: Pn, In, Vn, Req, Itotal, or Ptotal>',
+    example: 'Problem: Three resistors connect between terminals A and B: R1 alone on one branch, R2 and R3 in series on the other. R1 = 2R0, R2 = R3 = R0, and R1 dissipates power P0. Find the power in R3.\nnet = R1 || (R2 + R3), R1 = 2*R0, R2 = R0, R3 = R0, P1 = P0, find P3',
   },
   'Drift Velocity': {
     spec: 'n = <carriers per m^3>, A = <area in m^2>, I = <amps>',
@@ -209,9 +209,10 @@ export function createApp() {
   })
 
   app.post('/api/extract', async (request, response) => {
-    const { model, problem, mode } = request.body || {}
+    const { model, problem, mode, image } = request.body || {}
     if (typeof model !== 'string' || !/^[\w][\w./:-]{0,127}$/.test(model)) return response.status(400).json({ error: 'Choose a valid installed Ollama model.' })
     if (typeof problem !== 'string' || !problem.trim() || problem.length > 3000) return response.status(400).json({ error: 'Send a word problem under 3,000 characters.' })
+    if (image !== undefined && (typeof image !== 'string' || image.length > 5500000 || /[^A-Za-z0-9+/=]/.test(image))) return response.status(400).json({ error: 'The attached image must be a base64 image under about 4 MB.' })
     const spec = EXTRACTION_SPECS[mode]
     if (!spec) return response.status(400).json({ error: 'Choose a supported solver topic.' })
     try {
@@ -221,8 +222,8 @@ export function createApp() {
         body: JSON.stringify({
           model,
           messages: [
-            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).\nFollow this example exactly:\n${spec.example}` },
-            { role: 'user', content: problem.trim() },
+            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).${image ? ' An attached circuit diagram defines the topology — read which elements are in series and which are in parallel and write the net = expression.' : ''}\nFollow this example exactly:\n${spec.example}` },
+            { role: 'user', content: problem.trim(), ...(image ? { images: [image] } : {}) },
           ],
           stream: false,
           options: { temperature: 0.15, num_predict: 80 },
