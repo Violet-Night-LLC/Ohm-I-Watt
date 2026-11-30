@@ -281,6 +281,197 @@
       }
     },
     {
+      "id": "cells-emf",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Cells, EMF and Internal Resistance",
+      "subtitle": "Why a battery's label voltage is not what the circuit always sees",
+      "minutes": 10,
+      "summary": "EMF is the work a cell does per unit charge driving current around the whole circuit — despite the name it is an energy, not a force. Every real cell also has internal resistance, so under load the terminal voltage sags below the EMF: V = emf - Ir. Open-circuit the cell and a voltmeter reads the true EMF; short it and all the energy burns inside the cell itself.",
+      "objectives": [
+        "Define EMF and distinguish it from terminal voltage",
+        "Use V = emf - Ir to find terminal voltage, current, or internal resistance",
+        "Explain why a short-circuited cell heats up and why a weak battery still shows its rated voltage on a meter",
+        "Describe terminal voltage while a cell is charging versus discharging"
+      ],
+      "sections": [
+        {
+          "heading": "What EMF Really Is",
+          "paragraphs": [
+            "The electromotive force of a cell is the work done per unit charge in taking charge once around the complete circuit, measured in volts. Chemical energy (or solar, or mechanical) separates charges and maintains the potential difference that drives current — EMF is the cell's energy rating per coulomb.",
+            "The name is a historical accident: EMF is an energy-per-charge, not a force. If a cell's terminals sit open, no current flows and the full EMF appears across them — that is why a multimeter reads a battery's EMF directly only when the battery is unloaded."
+          ]
+        },
+        {
+          "heading": "Internal Resistance and Lost Volts",
+          "paragraphs": [
+            "Inside the cell, current must push through the electrolyte and plates — that opposition is the internal resistance r. When the cell drives current I, a drop Ir is spent inside, so the terminals deliver only V = emf - Ir. The missing Ir is called the 'lost volts' — energy delivered to the circuit is VI and to the cell's own interior is I^2 r.",
+            "Two limits make this vivid. Open circuit: I = 0 so V = emf — a tired battery can still show its rated voltage on a meter. Short circuit: R = 0 so I = emf/r and V = 0 — the entire EMF drops across r, which is why shorted cells get dangerously hot. You can feel this live in the Circuit Lab with the internal resistance slider."
+          ],
+          "formula": "V = \\varepsilon - Ir, \\qquad I = \\frac{\\varepsilon}{R + r}"
+        },
+        {
+          "heading": "Charging and the Direction of Ir",
+          "paragraphs": [
+            "While discharging, terminal voltage is below EMF by Ir. While charging, current is pushed backwards through the cell, so the external source must overcome both EMF and the internal drop: terminal voltage rises to V = emf + Ir. The sign of Ir flips with the current direction — a detail examiners love to test.",
+            "Power delivered to the external resistor is P = I^2 R; it is maximum when R = r (the maximum power transfer condition), though only half the cell's energy reaches the load then."
+          ]
+        }
+      ],
+      "example": {
+        "title": "Terminal voltage under load",
+        "setup": "A cell of EMF 1.5 V and internal resistance 0.3 ohm drives a 4.7 ohm load. Find the current and the terminal voltage.",
+        "steps": [
+          "Total resistance: R + r = 4.7 + 0.3 = 5.0 ohm.",
+          "Current: I = 1.5 / 5.0 = 0.30 A.",
+          "Terminal voltage: V = emf - Ir = 1.5 - 0.30 x 0.3 = 1.41 V.",
+          "Check the lost volts: Ir = 0.09 V appears across the cell's interior; the load sees only 1.41 V of the rated 1.5 V."
+        ]
+      },
+      "check": {
+        "prompt": "A nearly dead 9 V battery still reads close to 9 V on a multimeter but cannot power a radio. Why?",
+        "options": [
+          "The meter is inaccurate",
+          "Its internal resistance is large, so terminal voltage collapses under load",
+          "Batteries lose EMF but not internal resistance as they age",
+          "The radio draws no current"
+        ],
+        "answer": "Its internal resistance is large, so terminal voltage collapses under load",
+        "explain": "An old cell's r grows; unloaded, V = emf still reads ~9 V, but under load V = emf - Ir sags to nearly nothing."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Ohm's Law"
+      }
+    },
+    {
+      "id": "combination-cells",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Combination of Cells",
+      "subtitle": "Series for voltage, parallel for current",
+      "minutes": 8,
+      "summary": "Cells combine like resistances with a twist: in series their EMFs and internal resistances both add, giving more voltage. In parallel, identical cells keep the same EMF but share the internal resistance, giving more current capacity. Mixed grouping stacks both tricks — and mismatched cells in parallel fight each other with a circulating current.",
+      "objectives": [
+        "Compute equivalent EMF and internal resistance for series and parallel groupings",
+        "Choose the correct grouping for a required voltage or current",
+        "Explain why cells of different EMF should not be paralleled",
+        "Analyze a mixed m x n battery for maximum current"
+      ],
+      "sections": [
+        {
+          "heading": "Cells in Series",
+          "paragraphs": [
+            "Series cells drive charge through every cell in turn: the EMFs add, and so do the internal resistances. For n identical cells, emf_eq = n*emf and r_eq = n*r, giving current I = n*emf/(R + nr).",
+            "Choose series when the load needs more voltage than one cell provides — a torch battery holder is the everyday example. The catch: all the internal resistances stack too, so very long series chains deliver little extra into a small load."
+          ],
+          "formula": "I_{series} = \\frac{n\\varepsilon}{R + nr}"
+        },
+        {
+          "heading": "Identical Cells in Parallel",
+          "paragraphs": [
+            "Parallel cells share the work: the EMF stays equal to one cell's EMF, while the internal resistance divides, r_eq = r/m for m identical cells. Current capacity and battery life improve; voltage does not.",
+            "Never parallel cells of different EMF: the stronger cell drives current backwards through the weaker one even with no load attached — a circulating current that just wastes energy heating both cells."
+          ],
+          "formula": "I_{parallel} = \\frac{\\varepsilon}{R + r/m}"
+        },
+        {
+          "heading": "Mixed Grouping",
+          "paragraphs": [
+            "Real battery packs mix both: m parallel rows each containing n cells in series gives emf_eq = n*emf and r_eq = nr/m. This is how packs hit a voltage and a capacity target at once.",
+            "For a fixed number of cells, the arrangement delivering maximum current to a given load R is the one whose internal resistance comes closest to matching R — the maximum power idea from the cells chapter applied to groupings."
+          ]
+        }
+      ],
+      "example": {
+        "title": "Four cells, two ways",
+        "setup": "Four identical cells each have EMF 1.5 V and internal resistance 0.2 ohm. Compare connecting all four in series versus all four in parallel.",
+        "steps": [
+          "Series: emf_eq = 4 x 1.5 = 6.0 V and r_eq = 4 x 0.2 = 0.8 ohm.",
+          "Parallel: emf_eq = 1.5 V and r_eq = 0.2 / 4 = 0.05 ohm.",
+          "Into a 2 ohm load, series gives I = 6.0/2.8 = 2.14 A; parallel gives I = 1.5/2.05 = 0.73 A.",
+          "Series wins for voltage and current into ordinary loads — parallel's advantage is endurance and very low internal drop."
+        ]
+      },
+      "check": {
+        "prompt": "Four identical cells connected in parallel give an equivalent EMF and internal resistance of:",
+        "options": [
+          "4 emf and 4r",
+          "emf and r/4",
+          "emf and 4r",
+          "4 emf and r/4"
+        ],
+        "answer": "emf and r/4",
+        "explain": "Identical cells in parallel keep one cell's EMF while the internal resistances combine like parallel resistors: r_eq = r/m."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Series/Parallel"
+      }
+    },
+    {
+      "id": "series-parallel",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Series and Parallel Resistors",
+      "subtitle": "One current or one voltage — the two ways resistors combine",
+      "minutes": 12,
+      "summary": "Series resistors share one current and split the voltage: R = R1 + R2 + ... Parallel resistors share one voltage and split the current: 1/R = 1/R1 + 1/R2 + ... Master the two rules and every resistor network reduces to collapsing groups inside-out — the whole 'simplify the network' genre of questions.",
+      "objectives": [
+        "Find equivalent resistance for series, parallel, and mixed networks",
+        "Apply the voltage divider and current divider rules",
+        "Simplify a resistor network step by step from the inside out",
+        "Recognize equal-potential points that let sections be removed or folded"
+      ],
+      "sections": [
+        {
+          "heading": "Series: One Current, Shared Voltage",
+          "paragraphs": [
+            "In series there is only one path, so the same I flows through every resistor. Voltages add: V = IR1 + IR2 + ..., which means the equivalent resistance is just the sum R = R1 + R2 + ... — always larger than the biggest single resistor.",
+            "The voltage divider follows immediately: each resistor takes a share of the supply proportional to its resistance, V_i = V x R_i/R_total. Sensors built from a resistor and a thermistor or LDR work exactly this way — the divider's midpoint voltage shifts with the sensed quantity."
+          ],
+          "formula": "V_i = V \\cdot \\frac{R_i}{R_1 + R_2 + \\cdots}"
+        },
+        {
+          "heading": "Parallel: One Voltage, Shared Current",
+          "paragraphs": [
+            "In parallel every resistor sits across the same V, and the junction rule splits the current: I = V/R1 + V/R2 + ..., giving 1/R = 1/R1 + 1/R2 + ... — always smaller than the smallest branch. Two resistors give the handy product-over-sum R1R2/(R1+R2).",
+            "The current divider is the mirror image: a branch's share of total current is inversely proportional to its resistance, I_i = I x R_eq/R_i. Adding a parallel branch always lowers total resistance — that is why plugging in more appliances increases the total current your home wiring carries."
+          ],
+          "formula": "\\frac{1}{R} = \\frac{1}{R_1} + \\frac{1}{R_2} + \\cdots, \\qquad R_{2\\parallel} = \\frac{R_1 R_2}{R_1 + R_2}"
+        },
+        {
+          "heading": "Simplifying Networks Inside-Out",
+          "paragraphs": [
+            "The universal recipe: find the innermost unambiguous series or parallel group, replace it with its equivalent, redraw, and repeat. Work outward until one resistor remains — then reverse the process, distributing V and I back through each stage.",
+            "Two traps to spot: wires (ideal, zero resistance) merge nodes into one point, which can fold a network dramatically; and points at equal potential can be joined or split freely — no current flows between them. These two observations turn many 'mixed circuit' puzzles into two-line answers."
+          ]
+        }
+      ],
+      "example": {
+        "title": "A ladder, one step at a time",
+        "setup": "A 6 ohm and 3 ohm resistor in parallel are in series with a 4 ohm resistor across 12 V. Find the total resistance, supply current, and the voltage across the parallel section.",
+        "steps": [
+          "Parallel section: R_p = (6 x 3)/(6 + 3) = 18/9 = 2 ohm.",
+          "Total: R = 4 + 2 = 6 ohm, so supply current I = 12/6 = 2 A.",
+          "Voltage across the parallel section: V_p = I x R_p = 2 x 2 = 4 V (the series resistor drops the other 8 V).",
+          "Branch currents: I_6 = 4/6 = 0.67 A and I_3 = 4/3 = 1.33 A — they sum back to 2 A, checking KCL."
+        ]
+      },
+      "check": {
+        "prompt": "Two equal resistors R are connected first in series, then in parallel. The parallel equivalent is what fraction of the series equivalent?",
+        "options": [
+          "One half",
+          "One quarter",
+          "Equal",
+          "Twice"
+        ],
+        "answer": "One quarter",
+        "explain": "Series gives 2R; parallel gives R/2. Ratio: (R/2)/(2R) = 1/4."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Series/Parallel"
+      }
+    },
+    {
       "id": "kirchhoff-laws",
       "unit": "Unit 3 · Current Electricity",
       "title": "Kirchhoff's Laws and Circuit Analysis",
@@ -344,6 +535,140 @@
         "kind": "skill",
         "value": "Series/Parallel",
         "label": "Practice Kirchhoff's Laws"
+      }
+    },
+    {
+      "id": "wheatstone-bridge",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Wheatstone Bridge and Meter Bridge",
+      "subtitle": "Measuring resistance by measuring nothing",
+      "minutes": 9,
+      "summary": "Four resistors in a diamond with a galvanometer across the middle form the Wheatstone bridge. When R1/R2 = R3/R4 the two midpoints sit at equal potential, no current flows through the galvanometer, and the bridge is balanced — turning 'measure an unknown resistor' into 'measure a ratio', which is far more accurate. The meter bridge turns the same idea into a sliding wire.",
+      "objectives": [
+        "State the Wheatstone balance condition and derive it from equal potentials",
+        "Compute an unknown arm from the other three",
+        "Explain why a null measurement beats a deflection instrument for accuracy",
+        "Use the meter bridge relation R_x = R x l/(100 - l)"
+      ],
+      "sections": [
+        {
+          "heading": "The Balance Condition",
+          "paragraphs": [
+            "A Wheatstone bridge is two voltage dividers in parallel across the same supply: R1 over R2 on one side, R3 over R4 on the other. The galvanometer joins the two divider midpoints.",
+            "When R1/R2 = R3/R4 the midpoint voltages are identical — no potential difference, no galvanometer current, balance. This is the condition to memorize; it is independent of the supply voltage because both dividers scale together."
+          ],
+          "formula": "\\frac{R_1}{R_2} = \\frac{R_3}{R_4} \\quad\\Rightarrow\\quad I_g = 0"
+        },
+        {
+          "heading": "Why Null Beats Deflection",
+          "paragraphs": [
+            "Measuring with a meter means trusting its calibration. The bridge instead asks only: does the galvanometer read zero? A null is a yes/no decision, not a calibrated number — so the answer depends only on the ratio of accurate resistors, not on the galvanometer's precision.",
+            "This is why bridges became the standard way to measure resistance, capacitance, and small changes in sensors like strain gauges: the unknown sits in one arm, three accurate resistors in the others, and you adjust until the detector reads nothing."
+          ]
+        },
+        {
+          "heading": "The Meter Bridge",
+          "paragraphs": [
+            "The meter bridge is a Wheatstone bridge whose ratio arms are a uniform metre wire: a sliding contact divides it into lengths l and (100 - l), and since resistance of a uniform wire is proportional to length, the ratio R1/R2 becomes l/(100 - l).",
+            "With the unknown in one gap and a known standard resistor in the other, sliding to the null point gives R_x = R x l/(100 - l). In the lab you choose the standard so the balance point lands near the middle — the wire is least sensitive at its ends."
+          ],
+          "formula": "R_x = R \\times \\frac{l}{100 - l}"
+        }
+      ],
+      "example": {
+        "title": "Balance the fourth arm",
+        "setup": "In a Wheatstone bridge, R1 = 10 ohm, R2 = 20 ohm, R3 = 30 ohm. What R4 balances the bridge?",
+        "steps": [
+          "Balance condition: R1/R2 = R3/R4.",
+          "Substitute: 10/20 = 30/R4, so 0.5 = 30/R4.",
+          "R4 = 30/0.5 = 60 ohm.",
+          "Sanity check: with R4 = 60, both dividers split the supply identically — midpoints equal, galvanometer reads zero."
+        ]
+      },
+      "check": {
+        "prompt": "In a balanced Wheatstone bridge the galvanometer reads zero because:",
+        "options": [
+          "All four resistors are equal",
+          "The two midpoints are at equal potential",
+          "No current flows in the circuit at all",
+          "The galvanometer has infinite resistance"
+        ],
+        "answer": "The two midpoints are at equal potential",
+        "explain": "Zero potential difference across the galvanometer branch means zero current through it — the resistor values only need the ratio R1/R2 = R3/R4, not equality."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Series/Parallel"
+      }
+    },
+    {
+      "id": "electric-power",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Electric Power and DC Circuits",
+      "subtitle": "P = VI in its three disguises, and why bulbs behave strangely",
+      "minutes": 11,
+      "summary": "Electric power is energy converted per second: P = VI. Substituting Ohm's law gives the two other workhorse forms, I^2R for series thinking and V^2/R for parallel thinking. Joule heating H = I^2Rt runs everything from fuses to transmission-line losses — and makes bulb wattage comparisons in series versus parallel a favourite exam trap.",
+      "objectives": [
+        "Convert between P = VI, P = I^2R, and P = V^2/R and choose the right form",
+        "Compute heat dissipated H = I^2Rt in a circuit element",
+        "Explain why power is transmitted at high voltage",
+        "Compare bulb brightness for rated bulbs in series versus parallel"
+      ],
+      "sections": [
+        {
+          "heading": "Power: Energy per Second",
+          "paragraphs": [
+            "A potential difference V moves charge Q doing work W = QV; divide by time and the power delivered is P = VI. A battery supplies emf x I total power; the load converts VI into heat, light, or motion.",
+            "Substitute V = IR into P = VI and two more forms appear: P = I^2R and P = V^2/R. Same power — but each form makes one variable the hero: use I^2R where current is common (series), V^2/R where voltage is common (parallel, mains)."
+          ],
+          "formula": "P = VI = I^2R = \\frac{V^2}{R}"
+        },
+        {
+          "heading": "Joule Heating and Why Grids Use High Voltage",
+          "paragraphs": [
+            "Energy dissipated in a resistor over time is H = I^2Rt — the heating effect of current. Fuses, toasters, and incandescent bulbs are this law doing deliberate work; so is every warm phone charger doing wasted work.",
+            "High-voltage transmission is the same law playing defence: for a given delivered power P = VI, larger V means smaller I, and line losses I^2R_line shrink quadratically. That is the entire economic reason the grid steps up to hundreds of kilovolts and steps back down near your home."
+          ]
+        },
+        {
+          "heading": "Bulbs: The Series-Parallel Paradox",
+          "paragraphs": [
+            "A bulb rated '60 W, 240 V' has filament resistance R = V^2/P = 960 ohm — ratings let you convert wattage claims into resistances. Note that a higher-wattage bulb has a lower resistance: the 100 W sibling is only 576 ohm.",
+            "Now the trap: at their rated 240 V in parallel each bulb gets its design voltage and shines at its rating. Put them in series across 240 V and the same current flows through both — power becomes I^2R, so the higher-resistance 60 W bulb dissipates more and glows brighter. The 'brighter' bulb literally swaps depending on the wiring — a question built entirely on choosing I^2R vs V^2/R wisely."
+          ]
+        },
+        {
+          "heading": "Units of Energy: The kWh",
+          "paragraphs": [
+            "Power bills charge for energy, not power: the commercial unit is the kilowatt-hour, 1 kWh = 1000 W x 3600 s = 3.6 x 10^6 J.",
+            "Estimating cost is then bookkeeping: a 60 W bulb left on 8 hours a day uses 0.48 kWh daily — energy arithmetic is just P x t with unit awareness."
+          ]
+        }
+      ],
+      "example": {
+        "title": "Two bulbs share 240 V in series",
+        "setup": "Two bulbs rated 60 W and 100 W at 240 V are connected in series across a 240 V supply. What power does each actually dissipate?",
+        "steps": [
+          "Filament resistances: R_60 = 240^2/60 = 960 ohm; R_100 = 240^2/100 = 576 ohm.",
+          "Series total: R = 1536 ohm, so I = 240/1536 = 0.156 A.",
+          "Powers: P_60 = I^2 x 960 = 23.4 W; P_100 = I^2 x 576 = 14.1 W.",
+          "The lower-rated bulb glows brighter in series — its higher resistance wins the I^2R share even though it is 'weaker' at rated voltage."
+        ]
+      },
+      "check": {
+        "prompt": "Two bulbs rated 60 W and 100 W (at the same voltage) are connected in series. Which glows brighter and why?",
+        "options": [
+          "The 100 W bulb — it has more power",
+          "The 60 W bulb — it has higher resistance and P = I^2R",
+          "Both equally — series splits power equally",
+          "Neither — series halves the voltage for each"
+        ],
+        "answer": "The 60 W bulb — it has higher resistance and P = I^2R",
+        "explain": "Higher wattage rating means lower resistance (R = V^2/P). In series the same I flows, so I^2R is larger for the higher-resistance 60 W bulb."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Power"
       }
     },
     {
