@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ScaleDive from './ScaleDive.jsx'
 import { PHYS_DEFAULTS, PHYS_RANGES, SEMI_MATERIALS, depletionState, semiMaterial, thermalHopRate } from './semiModel.js'
 import {
   DATAPATH_STAGES,
@@ -16,6 +17,7 @@ import {
 const TABS = [
   { id: 'explore', label: 'Explore the die', hint: 'Hover the floorplan blocks' },
   { id: 'physics', label: 'Semiconductor physics', hint: 'Band gap & junction, live' },
+  { id: 'dive', label: 'Scale dive', hint: '1 cm down to femtometres' },
   { id: 'datapath', label: 'Live datapath', hint: 'Watch a clock cycle run' },
   { id: 'sandbox', label: 'Design sandbox', hint: 'Balance CPU vs GPU' },
 ]
@@ -683,6 +685,7 @@ export default function ChipDesignLab({ onAskTutor, reduceMotion = false }) {
       </div>
       {tab === 'explore' && <DieExplorer onAskTutor={onAskTutor} />}
       {tab === 'physics' && <PhysicsLab reduceMotion={reduceMotion} />}
+      {tab === 'dive' && <ScaleDive reduceMotion={reduceMotion} />}
       {tab === 'datapath' && <LiveDatapath />}
       {tab === 'sandbox' && <DesignSandbox />}
       <section className="offline-note chip-offline"><span>⚡</span><span>Every diagram and simulation runs locally in your browser.</span></section>

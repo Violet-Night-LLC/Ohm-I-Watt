@@ -252,6 +252,22 @@
 .semi-ion { fill: #9fb78a; font: 700 11px var(--mono); }
 .semi-flash { fill: none; stroke: #FFB86B; stroke-width: 1.6; pointer-events: none; }
 
+.dive-trace { stroke: rgba(118, 185, 0, 0.25); stroke-width: 4; }
+.dive-scale-row { margin-top: 12px; display: grid; gap: 6px; }
+.dive-scale-row input[type="range"] { width: 100%; }
+.dive-scale-labels { display: flex; justify-content: space-between; gap: 4px; }
+.dive-scale-label {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 6px;
+  color: #66795a;
+  font: 9px var(--mono);
+  cursor: pointer;
+}
+.dive-scale-label:hover { border-color: rgba(138, 230, 0, 0.25); color: #9fb78a; }
+.dive-scale-label.active { border-color: #76B900; color: #8AE600; background: rgba(138, 230, 0, 0.06); }
+
 /* ---------- sandbox ---------- */
 .chip-slider-grid {
   display: grid;
