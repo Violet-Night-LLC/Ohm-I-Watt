@@ -281,6 +281,69 @@
       }
     },
     {
+      "id": "circuit-terminology",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Circuit Terminology and Symbols",
+      "subtitle": "The alphabet of circuit diagrams — and the three ways a path can fail",
+      "minutes": 8,
+      "summary": "Circuit diagrams speak a small symbolic language: the resistor zigzag, the battery's long-short plate pair, and the switch that makes or breaks the path. Where elements join is a node; a continuous loop is closed, a broken one is open, and a zero-resistance bypass is a short — the three states that decide where every ampere actually goes.",
+      "objectives": [
+        "Identify the standard symbols for resistor, battery, switch, and node",
+        "Distinguish simple, closed, open, and short circuits",
+        "Explain why current takes a zero-resistance path over a resistive one",
+        "Predict what happens when a switch shorts out a parallel element"
+      ],
+      "sections": [
+        {
+          "heading": "The Symbols",
+          "paragraphs": [
+            "Every circuit diagram is built from a small alphabet. The resistor R (zigzag or rectangle) is any element that opposes current and drops voltage across itself. The battery (a long line paired with a short line) supplies energy — the long line is the positive terminal, the short line is negative, and its rating is the EMF.",
+            "The switch S is drawn as a breakable link: open means a physical gap where nothing flows; closed means an ideal wire. And wherever two or more elements join, that junction is a node — drawn as a filled dot when connections matter, since crossing wires without a dot are understood not to touch."
+          ]
+        },
+        {
+          "heading": "The Simple Circuit",
+          "paragraphs": [
+            "The minimum working circuit has exactly three parts: a source (battery), a load (resistor), and a wire loop connecting them. Wire resistance is ignored, so the battery's full EMF is spent across the resistor and a single current I flows everywhere in the loop.",
+            "That one fact — one loop means one current — is the seed of everything later: add a second loop and you need Kirchhoff's junction rule; add a second branch and current division appears."
+          ],
+          "formula": "I = \\frac{\\varepsilon}{R}"
+        },
+        {
+          "heading": "Closed, Open, and Short",
+          "paragraphs": [
+            "A closed circuit is any continuous path — current flows. An open circuit has a gap: an open switch, a broken wire, or a burnt element. Voltage may still appear across the gap, but with no complete path, I = 0 everywhere.",
+            "A short circuit is the opposite failure: an unintended zero-resistance path in parallel with a component. Current always prefers the easier path, so essentially all of it bypasses the resistive element. Close a switch wired across a resistor and you have 'shorted it out' — the resistor still has both ends connected, but with no voltage across it, it carries no current. Left uncontrolled, a short's huge current is what blows fuses and overheats cells."
+          ]
+        }
+      ],
+      "example": {
+        "title": "What the switch does to R2",
+        "setup": "A battery drives current toward node N, where it can go through resistor R2 or through an open switch in parallel with R2. Describe the current before and after the switch closes.",
+        "steps": [
+          "Switch open: the switch branch is a gap, so the entire current I must flow through R2.",
+          "Switch closed: the switch branch is now an ideal wire — zero resistance across the same two nodes as R2.",
+          "Equal potential difference across both branches; the wire branch takes effectively all the current and R2 is bypassed.",
+          "Terminal check: with R2 shorted out, total circuit resistance falls, so the battery's output current rises — this is why shorts are dangerous, not just interesting."
+        ]
+      },
+      "check": {
+        "prompt": "A switch wired in parallel with resistor R2 is closed. What happens to the current through R2?",
+        "options": [
+          "It doubles",
+          "It is unchanged",
+          "It drops to nearly zero — the switch shorts out R2",
+          "It reverses direction"
+        ],
+        "answer": "It drops to nearly zero — the switch shorts out R2",
+        "explain": "The closed switch is a zero-resistance path across the same nodes, so nearly all current bypasses R2."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Ohm's Law"
+      }
+    },
+    {
       "id": "cells-emf",
       "unit": "Unit 3 · Current Electricity",
       "title": "Cells, EMF and Internal Resistance",
