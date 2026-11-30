@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MathDisplay } from './MathDisplay.jsx'
+import CircuitDiagrams from './CircuitDiagrams.jsx'
 import {
   CIRCUIT_RANGES,
   DEFAULT_CIRCUIT,
@@ -459,6 +460,8 @@ export default function CircuitLab({ onAskTutor, onPractice, reduceMotion = fals
             </>
           )}
         </section>
+
+        <CircuitDiagrams />
 
         <section className="chip-spec-card circuit-word-card">
           <div className="chip-panel-heading"><div><p className="eyebrow">WORD PROBLEM</p><h2>{word.title}</h2></div>
