@@ -7,6 +7,7 @@ import { askOllamaStream, checkOllama, extractSolverInput, getInferenceMetrics, 
 import NotationZoomLayer from './NotationZoomLayer.jsx'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, settingsWithDefaults } from './adminTools.js'
 import ScratchPad from './ScratchPad.jsx'
+import CircuitBuilder from './CircuitBuilder.jsx'
 import MathNotationPicker from './MathNotationPicker.jsx'
 import CalculatorPage from './CalculatorPage.jsx'
 
@@ -1073,6 +1074,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [extracting, setExtracting] = useState(false)
   const [extractNote, setExtractNote] = useState('')
   const [analyzerImage, setAnalyzerImage] = useState('')
+  const [builderOpen, setBuilderOpen] = useState(false)
   const analyzerFileRef = useRef(null)
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
   function analyze() {
@@ -1151,6 +1153,8 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a problem figure or circuit diagram — a vision model will read the topology"><Icon name="image" size={14} /> Attach diagram</button>
               <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
+            <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>
+            {builderOpen && <CircuitBuilder onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }} />}
             {extractNote && <p className="solver-analysis-note" role="status">{extractNote}</p>}
             {analysis && (analysis.best ? (
               <div className="solver-analysis" aria-live="polite">
