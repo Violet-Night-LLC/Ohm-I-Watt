@@ -1092,7 +1092,12 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
       const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target })
       setMode(target)
       setInput(result.extraction)
-      setExtractNote(`Extracted with ${chosen} into the ${target} format — check the values, then solve.`)
+      try {
+        solveMathInput(target, result.extraction)
+        setExtractNote(`Extracted with ${chosen} into the ${target} format — check the values, then solve.`)
+      } catch {
+        setExtractNote(`${chosen} produced a line the solver can't fully parse — edit it below, then solve.`)
+      }
     } catch (extractError) {
       setExtractNote(extractError.message)
     } finally {

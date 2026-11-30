@@ -32,14 +32,38 @@ async function requestOllama(endpoint, options = {}, timeout = 3000) {
 }
 
 const EXTRACTION_SPECS = {
-  "Ohm's Law": 'any two of: V = <volts>, I = <amps>, R = <ohms>',
-  Power: 'one pair of: V = <volts> and I = <amps>; or I = <amps> and R = <ohms>; or V = <volts> and R = <ohms>',
-  'Series/Parallel': 'R1 = <ohms>, R2 = <ohms>[, R3 = <ohms>...], then the word series or parallel, and optionally a supply V = <volts> or I = <amps>. Related resistors may be expressions like R2 = 2*R1',
-  'Drift Velocity': 'n = <carriers per m^3>, A = <area in m^2>, I = <amps>',
-  'Carrier Concentration': 'Nd = <donors per cm^3>, ni = <intrinsic per cm^3>; or Na = <acceptors per cm^3>, ni = <intrinsic per cm^3>',
-  'Diode Equation': 'I0 = <saturation current in amps>, V = <forward volts>[, n = <ideality>]',
-  'BJT Gains': 'beta = <gain>, IB = <base current in microamps>',
-  'JFET/MOSFET': 'IDSS = <mA>, VP = <pinch-off volts>, VGS = <gate-source volts>; or k = <mA/V^2>, Vth = <threshold volts>, VGS = <volts>',
+  "Ohm's Law": {
+    spec: 'any two of: V = <volts>, I = <amps>, R = <ohms>',
+    example: 'Problem: A 9 V battery drives current through a 3 ohm resistor. Find the current.\nV = 9, R = 3',
+  },
+  Power: {
+    spec: 'one pair of: V = <volts> and I = <amps>; or I = <amps> and R = <ohms>; or V = <volts> and R = <ohms>',
+    example: 'Problem: A device draws 2 A at 12 V. Find the power dissipated.\nV = 12, I = 2',
+  },
+  'Series/Parallel': {
+    spec: 'R1 = <ohms>, R2 = <ohms>[, R3 = <ohms>...], then the word series or parallel, and optionally a supply V = <volts> or I = <amps>. Related resistors may be expressions like R2 = 2*R1',
+    example: 'Problem: A 4 ohm and a 12 ohm resistor are wired in parallel across a 6 V battery.\nR1 = 4, R2 = 12, parallel, V = 6',
+  },
+  'Drift Velocity': {
+    spec: 'n = <carriers per m^3>, A = <area in m^2>, I = <amps>',
+    example: 'Problem: A wire of area 2e-6 m^2 with 8e28 free electrons per m^3 carries 4 A. Find drift velocity.\nn = 8e28, A = 2e-6, I = 4',
+  },
+  'Carrier Concentration': {
+    spec: 'Nd = <donors per cm^3>, ni = <intrinsic per cm^3>; or Na = <acceptors per cm^3>, ni = <intrinsic per cm^3>',
+    example: 'Problem: Silicon doped with 1e16 donors per cm^3 has ni = 1.5e10. Find the hole density.\nNd = 1e16, ni = 1.5e10',
+  },
+  'Diode Equation': {
+    spec: 'I0 = <saturation current in amps>, V = <forward volts>[, n = <ideality>]',
+    example: 'Problem: A diode with saturation current 1e-12 A is forward biased at 0.6 V.\nI0 = 1e-12, V = 0.6',
+  },
+  'BJT Gains': {
+    spec: 'beta = <gain>, IB = <base current in microamps>',
+    example: 'Problem: A transistor with beta 150 carries a base current of 10 microamps.\nbeta = 150, IB = 10',
+  },
+  'JFET/MOSFET': {
+    spec: 'IDSS = <mA>, VP = <pinch-off volts>, VGS = <gate-source volts>; or k = <mA/V^2>, Vth = <threshold volts>, VGS = <volts>',
+    example: 'Problem: A JFET with IDSS 10 mA and pinch-off -5 V runs at VGS -2 V.\nIDSS = 10, VP = -5, VGS = -2',
+  },
 }
 
 function validateTutorRequest({ model, messages, context = '' }) {
@@ -197,20 +221,22 @@ export function createApp() {
         body: JSON.stringify({
           model,
           messages: [
-            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation.\nFormat for this topic: ${spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1). If a required value is missing, still output the variables that are given.` },
+            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).\nFollow this example exactly:\n${spec.example}` },
             { role: 'user', content: problem.trim() },
           ],
           stream: false,
           options: { temperature: 0.15, num_predict: 80 },
         }),
       }, 90000)
-      if (!ollamaResponse.ok) return response.status(502).json({ error: 'Ollama could not complete the extraction.' })
+      if (!ollamaResponse.ok) return response.status(502).json({ error: `Ollama could not complete the extraction (HTTP ${ollamaResponse.status}) — check the model name.` })
       const result = await ollamaResponse.json()
       const raw = String(result.message?.content || '')
       const cleaned = raw.replace(/```[a-z]*/gi, '\n').replace(/[`*_]/g, '')
-      const line = cleaned.split(/\r?\n/).map((entry) => entry.replace(/^\s*(input|answer|output)\s*[:=]\s*/i, '').trim()).find((entry) => entry.includes('=')) || ''
+      const candidates = cleaned.split(/\r?\n/).map((entry) => entry.replace(/^\s*(input|answer|output|solution)\s*[:=]\s*/i, '').trim()).filter((entry) => entry.includes('='))
+      const line = candidates.sort((a, b) => (b.match(/=/g) || []).length - (a.match(/=/g) || []).length)[0] || ''
       if (!line) return response.status(502).json({ error: 'The model did not return a solver line — type the variables manually instead.' })
-      return response.json({ extraction: line.slice(0, 300), model, metrics: getInferenceMetrics(result) })
+      const parts = line.split(',').map((part) => part.trim()).filter((part) => /\b(series|parallel)\b/i.test(part) || /^[A-Za-zα-ωΑ-Ω_][A-Za-z0-9_α-ωΑ-Ω]*\s*=\s*[+\-.0-9A-Za-zα-ωΑ-Ω*/()eE\s^]+$/.test(part))
+      return response.json({ extraction: (parts.length ? parts.join(', ') : line).slice(0, 300), model, metrics: getInferenceMetrics(result) })
     } catch (error) {
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
       return response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The model took too long to extract variables.' : 'The local agent could not reach Ollama for extraction.' })
