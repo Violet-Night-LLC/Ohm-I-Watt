@@ -145,6 +145,84 @@
       }
     },
     {
+      "id": "resistivity-temperature",
+      "unit": "Unit 3 · Current Electricity",
+      "title": "Resistivity vs. Temperature: Conductors and Semiconductors",
+      "subtitle": "Why heating a metal and heating silicon do opposite things",
+      "minutes": 11,
+      "summary": "For metals, resistivity climbs roughly linearly with temperature because lattice scattering cuts the relaxation time. Alloys like manganin are engineered to flatten that curve. Semiconductors break the rule: their carrier count explodes exponentially with temperature, so resistivity falls — the contrast every thermistor, RTD, and 'hot filament' question is built on.",
+      "objectives": [
+        "Explain, at the collision level, why a conductor's resistivity rises with temperature",
+        "Apply rho_T = rho_0[1 + alpha(T - T_0)] to find resistance at a given temperature",
+        "State why alloys such as manganin and constantan are chosen for standard resistors and meter shunts",
+        "Contrast the temperature dependence of semiconductors via the carrier-density mechanism sigma = ne^2 tau / m"
+      ],
+      "sections": [
+        {
+          "heading": "Why Temperature Changes Resistance",
+          "paragraphs": [
+            "In a metal, every atom has already donated its free electrons — the carrier density n is essentially fixed. What changes with temperature is the lattice: as T rises, the ions vibrate harder, electrons scatter off them more often, and the relaxation time tau between collisions falls.",
+            "Since conductivity is sigma = ne^2*tau/m with n fixed and tau dropping, conductivity falls and resistivity rho = 1/sigma rises. A hotter wire is, quite literally, a more crowded pinball table — the same electron bumps into more obstacles per second. You can watch this mechanism directly in the Circuit Lab atomic view."
+          ]
+        },
+        {
+          "heading": "The Linear Model for Metals",
+          "paragraphs": [
+            "Over ordinary temperature ranges the rise is well approximated by a straight line: rho_T = rho_0[1 + alpha(T - T_0)], where rho_0 is the resistivity at reference temperature T_0 (usually 20 deg C or 0 deg C) and alpha is the temperature coefficient of resistivity. For copper alpha is about 3.9 x 10^-3 per deg C; most pure metals sit near 4 x 10^-3.",
+            "The same relation multiplies resistance directly, since R = rho L/A and geometry does not change: R_T = R_0[1 + alpha(T - T_0)]. Plotted as R versus T, a metal gives a straight line through the point (T_i, R_i) — the graph your textbook draws with dashed guide lines. A positive alpha means rising slope. This is also why a filament bulb's cold resistance is far lower than its hot operating resistance."
+          ],
+          "formula": "\\rho_T = \\rho_0\\left[1 + \\alpha\\left(T - T_0\\right)\\right]"
+        },
+        {
+          "heading": "Alloys: Engineered Flatness",
+          "paragraphs": [
+            "Alloys such as manganin (Cu-Mn-Ni) and constantan (Cu-Ni) are designed to be boring: their alpha is roughly 10^-5 per deg C — about 400 times smaller than copper's — while their resistivity is high. Heat them and almost nothing changes.",
+            "That is exactly why meter shunts, standard resistors, and precision potentiometers are wound from these alloys: an instrument whose resistance drifted with temperature would be measuring the weather instead of the circuit. In the Circuit Lab, compare nichrome to copper at the same geometry — high rho and near-flat behaviour is the alloy signature."
+          ]
+        },
+        {
+          "heading": "Semiconductors: The Sign Flips",
+          "paragraphs": [
+            "In a semiconductor, n is not fixed at all. Thermal energy continuously ejects electrons across the band gap E_g into the conduction band, so the carrier concentration grows roughly exponentially with temperature — this is the hopping you can watch in the Chip Lab band-gap view as you drag the temperature slider.",
+            "Now sigma = ne^2*tau/m has two competing effects: tau still falls from increased scattering, but n rises exponentially — and exponential growth wins. Conductivity climbs and resistivity falls sharply with temperature, giving semiconductors a negative temperature coefficient. One number summarizes it: heating a metal raises its resistance; heating a semiconductor lowers it."
+          ],
+          "formula": "\\sigma = \\frac{n e^2 \\tau}{m}, \\quad n \\propto e^{-E_g / 2kT} \\Rightarrow \\rho_{semi}\\downarrow \\text{ as } T \\uparrow"
+        },
+        {
+          "heading": "The Contrast in One Picture, and the Edge Cases",
+          "paragraphs": [
+            "Put both curves on one R-versus-T graph: the metal is a gently rising straight line; the semiconductor is a curve diving steeply downward. That contrast is the working principle behind thermistors (temperature sensors using semiconductors) and RTDs (precision sensors using platinum wire).",
+            "Two edge cases complete the map. At very low temperatures some metals become superconductors — rho drops abruptly to exactly zero below a critical temperature T_c. And carbon, though often classed with semiconductors, shares their negative coefficient — another reminder that the sign of alpha follows the carrier mechanism, not the element."
+          ]
+        }
+      ],
+      "example": {
+        "title": "A copper coil in the sun",
+        "setup": "A copper coil has resistance 10.0 ohm at 20 deg C. Left in sunlight it warms to 70 deg C. Find its resistance at 70 deg C using alpha = 3.9 x 10^-3 /deg C, and comment on what the same heating would do to a silicon sample.",
+        "steps": [
+          "Write the linear model: R_T = R_0[1 + alpha(T - T_0)] with R_0 = 10.0 ohm, T - T_0 = 50 deg C.",
+          "Temperature correction: 1 + (3.9 x 10^-3)(50) = 1 + 0.195 = 1.195.",
+          "R_70 = 10.0 x 1.195 = 11.95 ohm — nearly 20 percent higher, which is why coil ratings specify a temperature.",
+          "For silicon the same 50 deg C rise would lower the resistance — its carrier density n grows exponentially and overwhelms the extra scattering."
+        ]
+      },
+      "check": {
+        "prompt": "Copper wire and a silicon sample are heated through the same temperature rise. What happens to each one's resistance?",
+        "options": [
+          "Both increase, copper more",
+          "Copper increases; silicon decreases",
+          "Both decrease, silicon more",
+          "Copper decreases; silicon increases"
+        ],
+        "answer": "Copper increases; silicon decreases",
+        "explain": "For metals n is fixed and tau falls, so rho rises. For semiconductors n grows exponentially across the band gap, overwhelming the fall in tau, so rho falls."
+      },
+      "practice": {
+        "kind": "skill",
+        "value": "Carrier Concentration"
+      }
+    },
+    {
       "id": "drift-velocity",
       "unit": "Unit 3 · Current Electricity",
       "title": "Drift Velocity and Current Density",
