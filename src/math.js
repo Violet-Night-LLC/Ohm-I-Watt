@@ -129,7 +129,8 @@ function powerProblem(level) {
 }
 
 function seriesParallelProblem(level) {
-  const type = randomInt(1, 3)
+  const type = randomInt(1, 5)
+  if (type >= 4) return networkDiagramProblem(level)
   if (type === 1) {
     const R1 = randomInt(2, 10 + level * 5)
     const R2 = randomInt(2, 10 + level * 5)
@@ -187,6 +188,86 @@ function seriesParallelProblem(level) {
         `The total equivalent resistance is $${answer}$.`,
       ],
     }
+  }
+}
+
+// Resistor-network diagram problems: a tree of { kind: 'series'|'parallel'|'resistor' }
+// nodes rendered as a schematic in PracticePage. Values map R-labels to "n Ω" strings.
+function netLeaf() {
+  return { kind: 'resistor' }
+}
+
+function evalNetTree(node, values, labels) {
+  if (node.kind === 'resistor') return parseFloat(values[labels.get(node)])
+  const kids = node.children.map((child) => evalNetTree(child, values, labels))
+  return node.kind === 'series' ? kids.reduce((sum, r) => sum + r, 0) : 1 / kids.reduce((sum, r) => sum + 1 / r, 0)
+}
+
+function describeNetTree(node, labels) {
+  if (node.kind === 'resistor') return labels.get(node).replace(/^R(\d+)$/, 'R_$1')
+  const joiner = node.kind === 'series' ? ' + ' : ' \\| '
+  return `(${node.children.map((child) => describeNetTree(child, labels)).join(joiner)})`
+}
+
+function networkDiagramProblem(level) {
+  const templates = [
+    { build: () => ({ kind: 'parallel', children: [netLeaf(), { kind: 'series', children: [netLeaf(), netLeaf()] }] }), min: 1 },
+    { build: () => ({ kind: 'parallel', children: [{ kind: 'series', children: [netLeaf(), netLeaf()] }, netLeaf()] }), min: 1 },
+    { build: () => ({ kind: 'series', children: [netLeaf(), { kind: 'parallel', children: [netLeaf(), netLeaf()] }] }), min: 1 },
+    { build: () => ({ kind: 'parallel', children: [netLeaf(), netLeaf(), netLeaf()] }), min: 2 },
+    { build: () => ({ kind: 'parallel', children: [{ kind: 'series', children: [netLeaf(), netLeaf()] }, { kind: 'series', children: [netLeaf(), netLeaf()] }] }), min: 3 },
+  ]
+  const allowed = templates.filter((template) => level >= template.min)
+  const tree = allowed[randomInt(0, allowed.length - 1)].build()
+  const leaves = []
+  const collect = (node) => { if (node.kind === 'resistor') leaves.push(node); else node.children.forEach(collect) }
+  collect(tree)
+  const labels = new Map(leaves.map((leaf, index) => [leaf, `R${index + 1}`]))
+  const values = {}
+  const numbers = {}
+  leaves.forEach((leaf, index) => {
+    const ohms = randomInt(2, 8 + level * 4)
+    values[`R${index + 1}`] = `${ohms} Ω`
+    numbers[`R${index + 1}`] = ohms
+  })
+  const Req = evalNetTree(tree, values, labels)
+  const givens = leaves.map((_, index) => `R${index + 1} = ${numbers[`R${index + 1}`]} Ω`)
+  const givensLatex = givens.map((given) => given.replace(/(\d+) Ω/, '$1\\,\\Omega').replace(/R(\d)/, 'R_$1')).join(',\\; ')
+  const netTex = describeNetTree(tree, labels).slice(1, -1)
+
+  if (randomInt(1, 2) === 1 || leaves.length > 3) {
+    const answer = `${formatNumber(Req)} Ω`
+    return {
+      skill: 'Series/Parallel',
+      prompt: 'The diagram shows a resistor network between terminals A and B. Find the equivalent resistance.',
+      expression: givens.join(', '),
+      mathLatex: givensLatex,
+      diagram: { tree, values },
+      answer,
+      options: shuffledOptions(answer, [`${formatNumber(Req + randomInt(1, 4))} Ω`, `${formatNumber(Req + randomInt(5, 10))} Ω`, `${formatNumber(Math.max(0.1, Req - randomInt(1, 4)))} Ω`]),
+      steps: [
+        `Read the network from the diagram: $R_{\\text{eq}} = ${netTex}$ — series adds, parallel combines by reciprocals.`,
+        `Work inside-out: reduce each inner group first, then combine.`,
+        `The equivalent resistance is $${answer}$.`,
+      ],
+    }
+  }
+  const V = randomInt(6, 12 + level * 4)
+  const Itotal = V / Req
+  const answer = `${formatNumber(Itotal)} A`
+  return {
+    skill: 'Series/Parallel',
+    prompt: `The diagram shows a resistor network between terminals A and B. A ${V} V battery is connected across them. Find the total current drawn.`,
+    expression: `${givens.join(', ')}, V = ${V} V`,
+    mathLatex: `${givensLatex},\\; V = ${V}\\,\\mathrm{V}`,
+    diagram: { tree, values },
+    answer,
+    options: shuffledOptions(answer, [`${formatNumber(Itotal + 0.5)} A`, `${formatNumber(Itotal + 1)} A`, `${formatNumber(Math.max(0.05, Itotal - 0.5))} A`]),
+    steps: [
+      `Read the network from the diagram: $R_{\\text{eq}} = ${netTex}$ — series adds, parallel combines by reciprocals.`,
+      `Equivalent: $R_{\\text{eq}} = ${formatNumber(Req)}\\,\\Omega$.`,
+      `Total current: $I = V / R_{\\text{eq}} = ${V} / ${formatNumber(Req)} = ${answer}$.`,
+    ],
   }
 }
 

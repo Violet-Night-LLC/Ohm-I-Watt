@@ -1,0 +1,106 @@
+import { useMemo } from 'react'
+import { collectLeaves } from './circuitNet.js'
+
+// Shared SVG renderer for series/parallel network trees
+// ({ kind: 'series'|'parallel', children } / { kind: 'resistor' }).
+// Leaf labels follow traversal order: R1, R2, R3, ...
+
+const LEAF_W = 86
+const LEAF_H = 46
+const GAP = 24
+const RAIL = 32
+const PAD = 18
+
+export function measureNet(node) {
+  if (node.kind === 'resistor') return { w: LEAF_W, h: LEAF_H }
+  if (!node.children?.length) return { w: 20, h: 20 }
+  const sizes = node.children.map(measureNet)
+  if (node.kind === 'series') {
+    return { w: sizes.reduce((sum, s) => sum + s.w, 0) + GAP * (sizes.length - 1), h: Math.max(...sizes.map((s) => s.h)) }
+  }
+  return { w: Math.max(...sizes.map((s) => s.w)) + RAIL * 2, h: sizes.reduce((sum, s) => sum + s.h, 0) + GAP * (sizes.length - 1) }
+}
+
+function Zigzag({ x, y, w = 58 }) {
+  const points = []
+  const step = w / 6
+  for (let i = 0; i <= 6; i++) points.push(`${x + i * step},${y + (i % 2 === 0 ? 0 : i === 1 || i === 5 ? -7 : 7)}`)
+  return <polyline points={points.join(' ')} className="cb-wire" fill="none" />
+}
+
+function renderNode(node, x, yMid, labels, values, out) {
+  const { w, h } = measureNet(node)
+  if (node.kind === 'resistor') {
+    const label = labels.get(node)
+    const value = values[label]
+    out.push(
+      <g key={`n${out.length}`}>
+        <line x1={x} y1={yMid} x2={x + 14} y2={yMid} className="cb-wire" />
+        <Zigzag x={x + 14} y={yMid} />
+        <line x1={x + w - 14} y1={yMid} x2={x + w} y2={yMid} className="cb-wire" />
+        <text x={x + w / 2} y={yMid - 13} className="cb-label" textAnchor="middle">{label}</text>
+        {value && <text x={x + w / 2} y={yMid + 19} className="cb-value" textAnchor="middle">{value}</text>}
+      </g>,
+    )
+    return
+  }
+  if (node.kind === 'series') {
+    let cursor = x
+    node.children.forEach((child, index) => {
+      const size = measureNet(child)
+      renderNode(child, cursor, yMid, labels, values, out)
+      cursor += size.w
+      if (index < node.children.length - 1) {
+        out.push(<line key={`n${out.length}`} x1={cursor} y1={yMid} x2={cursor + GAP} y2={yMid} className="cb-wire" />)
+        cursor += GAP
+      }
+    })
+    return
+  }
+  const leftRail = x + RAIL / 2
+  const rightRail = x + w - RAIL / 2
+  let cursor = yMid - h / 2
+  const mids = []
+  node.children.forEach((child) => {
+    const size = measureNet(child)
+    const childMid = cursor + size.h / 2
+    mids.push(childMid)
+    const childX = leftRail + (rightRail - leftRail - size.w) / 2
+    out.push(<line key={`n${out.length}`} x1={leftRail} y1={childMid} x2={childX} y2={childMid} className="cb-wire" />)
+    renderNode(child, childX, childMid, labels, values, out)
+    out.push(<line key={`n${out.length}`} x1={childX + size.w} y1={childMid} x2={rightRail} y2={childMid} className="cb-wire" />)
+    cursor += size.h + GAP
+  })
+  if (mids.length) {
+    out.push(
+      <line key={`n${out.length}`} x1={leftRail} y1={mids[0]} x2={leftRail} y2={mids[mids.length - 1]} className="cb-wire" />,
+      <line key={`n${out.length}`} x1={rightRail} y1={mids[0]} x2={rightRail} y2={mids[mids.length - 1]} className="cb-wire" />,
+      <line key={`n${out.length}`} x1={x} y1={yMid} x2={leftRail} y2={yMid} className="cb-wire" />,
+      <line key={`n${out.length}`} x1={rightRail} y1={yMid} x2={x + w} y2={yMid} className="cb-wire" />,
+    )
+  }
+}
+
+export default function CircuitSchematic({ tree, values = {}, className = '' }) {
+  const schematic = useMemo(() => {
+    const labels = new Map()
+    collectLeaves(tree).forEach((leaf, index) => labels.set(leaf, `R${index + 1}`))
+    const size = measureNet(tree)
+    const yMid = PAD + size.h / 2
+    const out = []
+    renderNode(tree, PAD + 26, yMid, labels, values, out)
+    return { out, w: size.w + 2 * PAD + 52, h: size.h + 2 * PAD + 14, yMid, endX: PAD + 26 + size.w }
+  }, [tree, values])
+
+  return (
+    <svg className={`cb-canvas ${className}`} viewBox={`0 0 ${schematic.w} ${schematic.h}`} role="img" aria-label="Circuit schematic">
+      <circle cx={PAD + 8} cy={schematic.yMid} r="3.5" className="cb-terminal" />
+      <text x={PAD + 8} y={schematic.yMid - 9} className="cb-label" textAnchor="middle">A</text>
+      <line x1={PAD + 8} y1={schematic.yMid} x2={PAD + 26} y2={schematic.yMid} className="cb-wire" />
+      {schematic.out}
+      <line x1={schematic.endX} y1={schematic.yMid} x2={schematic.endX + 18} y2={schematic.yMid} className="cb-wire" />
+      <circle cx={schematic.endX + 18} cy={schematic.yMid} r="3.5" className="cb-terminal" />
+      <text x={schematic.endX + 18} y={schematic.yMid - 9} className="cb-label" textAnchor="middle">B</text>
+    </svg>
+  )
+}
