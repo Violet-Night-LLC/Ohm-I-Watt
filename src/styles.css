@@ -181,3 +181,10 @@ h1,h2,p{margin-top:0}
 .cb-leaf{cursor:grab}
 .cb-group[draggable="true"]{cursor:grab}
 .practice-diagram{display:block;width:100%;max-height:240px;margin:10px 0}
+
+.ai-disclaimer{margin-top:22px;padding:13px 16px;border:1px dashed #dfe4cf;border-radius:10px;background:#fbfcf6}
+.ai-disclaimer .eyebrow{margin-bottom:5px;color:#a2a39a}
+.ai-disclaimer p{font-size:9.5px;line-height:1.65;color:#7a7d72;margin:0}
+.ai-disclaimer p + p{margin-top:6px}
+.ai-disclaimer a{color:#5a7a1e;text-decoration:underline;text-underline-offset:2px}
+.ai-disclaimer a:hover{color:#3f4238}

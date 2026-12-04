@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { askOllamaStream, checkOllama, combineAgentRuntime, getInferenceMetrics, getOllamaMetrics } from './ollama.js'
 import MathContent from './MathContent.jsx'
+import AiDisclaimer from './AiDisclaimer.jsx'
 import './agent-output.css'
 
 const EXAMPLES = [
@@ -197,7 +198,7 @@ export default function AgentPage({ inferenceHistory, onInference }) {
         </section>
       </div>
 
-
+      <AiDisclaimer />
     </div>
   )
 }

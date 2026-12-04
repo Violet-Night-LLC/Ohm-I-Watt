@@ -8,6 +8,7 @@ import NotationZoomLayer from './NotationZoomLayer.jsx'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, settingsWithDefaults } from './adminTools.js'
 import ScratchPad from './ScratchPad.jsx'
 import CircuitBuilder from './CircuitBuilder.jsx'
+import AiDisclaimer from './AiDisclaimer.jsx'
 import CircuitSchematic from './CircuitSchematic.jsx'
 import MathNotationPicker from './MathNotationPicker.jsx'
 import CalculatorPage from './CalculatorPage.jsx'
@@ -1064,6 +1065,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
         </section>
         <aside className="tutor-aside"><section className="coach-card"><span className="coach-orb"><Icon name="lock" size={15} /></span><p className="eyebrow">LOCAL BY DESIGN</p><h2>Your tutor stays<br />on your machine.</h2><p>Ohm I Watt! sends your question to the Ollama service on this device. It does not use a hosted AI or save chat messages to your learning history.</p><p className="tutor-caveat">AI explanations can make mistakes. Check the reasoning, units, and sign against your worked solution.</p></section><section className="tutor-scratch-card"><span className="tutor-scratch-mark"><Icon name="pencil" size={16} /></span><div><p className="eyebrow">WORK IT OUT</p><strong>Scratch alongside your tutor</strong><span>Draw a circuit diagram or keep your steps nearby.</span></div><button className="button button-subtle" onClick={() => onOpenScratch(context)}><Icon name="arrow" size={14} /> Open</button></section><section className="tutor-hints"><p className="eyebrow">A FEW WAYS TO START</p>{['Can you give me a hint, not the answer?', 'Why is the depletion region wider in reverse bias?', 'How does drift velocity relate to current?'].map((question) => <button key={question} onClick={() => setDraft(question)} disabled={!ready}>{question}<Icon name="arrow" size={14} /></button>)}</section><button className="button button-subtle tutor-refresh" onClick={refreshConnection} disabled={connection === 'checking'}><Icon name="bolt" size={15} /> {connection === 'checking' ? 'Checking…' : 'Check Ollama connection'}</button></aside>
       </div>
+      <AiDisclaimer />
     </div>
   )
 }

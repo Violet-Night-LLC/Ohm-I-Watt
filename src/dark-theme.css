@@ -406,3 +406,8 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .cb-supply select,.cb-supply input{background:#1E1E1E;border-color:#3A3A3A;color:#DDD}
 .cb-line{background:#141414;border-color:#333;color:#DDD}
 .practice-diagram{display:block;width:100%;max-height:240px;margin:10px 0}
+.ai-disclaimer{background:#161616;border-color:#3A3A3A}
+.ai-disclaimer .eyebrow{color:#777}
+.ai-disclaimer p{color:#999}
+.ai-disclaimer a{color:#76B900}
+.ai-disclaimer a:hover{color:#9AE000}
