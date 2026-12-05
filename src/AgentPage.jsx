@@ -72,6 +72,9 @@ export default function AgentPage({ inferenceHistory, onInference }) {
   const [showWalkthrough, setShowWalkthrough] = useState(true)
   const [workStatus, setWorkStatus] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
+  const [compareMode, setCompareMode] = useState(false)
+  const [compareSelection, setCompareSelection] = useState([])
+  const [compareRuns, setCompareRuns] = useState([])
   const abortRef = useRef(null)
 
   async function refreshRuntime() {
@@ -152,6 +155,56 @@ export default function AgentPage({ inferenceHistory, onInference }) {
     abortRef.current?.abort()
   }
 
+  function toggleCompareModel(name) {
+    setCompareSelection((current) => current.includes(name) ? current.filter((item) => item !== name) : [...current, name])
+  }
+
+  async function runComparison() {
+    if (!runtime?.connected || compareSelection.length < 2 || !prompt.trim() || running) return
+    const queue = compareSelection.map((name) => ({ name, status: 'queued', answer: '', metrics: null, elapsedMs: null, error: '' }))
+    setCompareRuns(queue)
+    setRunning(true)
+    setError('')
+    setAnswer('')
+    const controller = new AbortController()
+    abortRef.current = controller
+    for (const entry of queue) {
+      if (controller.signal.aborted) {
+        setCompareRuns((runs) => runs.map((run) => run.status === 'queued' ? { ...run, status: 'skipped', error: 'Stopped.' } : run))
+        break
+      }
+      const startedAt = performance.now()
+      let partial = ''
+      setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, status: 'running' } : run))
+      try {
+        const result = await askOllamaStream({
+          model: entry.name,
+          messages: [{ role: 'user', content: prompt.trim() }],
+          context: '',
+          walkthrough: showWalkthrough,
+          signal: controller.signal,
+          onToken: (token) => {
+            partial += token
+            setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, answer: run.answer + token } : run))
+          },
+        })
+        const metrics = getInferenceMetrics(result, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+        onInference({ model: result.model, ...metrics, timestamp: new Date().toISOString() })
+        setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, status: 'done', answer: result.message, metrics, elapsedMs: performance.now() - startedAt } : run))
+      } catch (requestError) {
+        const aborted = controller.signal.aborted
+        if (aborted && partial.trim()) {
+          const metrics = getInferenceMetrics({ message: partial }, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+          onInference({ model: entry.name, ...metrics, timestamp: new Date().toISOString() })
+        }
+        setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, status: aborted ? 'stopped' : 'error', error: aborted ? 'Stopped.' : requestError.message } : run))
+      }
+    }
+    setRunning(false)
+    if (abortRef.current === controller) abortRef.current = null
+    refreshRuntime()
+  }
+
   async function copyAnswer() {
     if (!answer) return
     try {
@@ -187,10 +240,11 @@ export default function AgentPage({ inferenceHistory, onInference }) {
         <section className="agent-playground">
           <div className="agent-section-heading"><div><p className="eyebrow">LOCAL INFERENCE PLAYGROUND</p><h2>Run an agent example</h2></div><span className="agent-local-badge">127.0.0.1 · local only</span></div>
           <div className="agent-example-chips" aria-label="Example prompts">{EXAMPLES.map((example) => <button key={example.label} className="agent-example-chip" onClick={() => setPrompt(example.prompt)}>{example.label}</button>)}</div>
-          <form onSubmit={runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a physics or circuit question…" /><div className="agent-prompt-controls"><select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No model installed</option>}</select><button className="button button-primary" type="submit" disabled={!runtime?.connected || !model || !prompt.trim() || running}>{running ? 'Streaming solution…' : 'Run inference'} <AgentIcon name="arrow" /></button>{running && <button type="button" className="button button-subtle agent-stop" onClick={stopGeneration}>Stop inference</button>}</div><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label></form>
+          <form onSubmit={compareMode ? (event) => { event.preventDefault(); runComparison() } : runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model{compareMode ? 's' : ''}</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a physics or circuit question…" /><div className="agent-prompt-controls">{compareMode ? <div className="agent-compare-picker" role="group" aria-label="Models to compare">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <button key={item.name} type="button" className={`agent-compare-chip ${compareSelection.includes(item.name) ? 'selected' : ''}`} onClick={() => toggleCompareModel(item.name)} aria-pressed={compareSelection.includes(item.name)}>{item.name}</button>) : <span>No models installed</span>}</div> : <select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No model installed</option>}</select>}<button className="button button-primary" type="submit" disabled={!runtime?.connected || !prompt.trim() || running || (compareMode ? compareSelection.length < 2 : !model)}>{running ? 'Streaming solution…' : compareMode ? `Compare ${compareSelection.length || ''} models` : 'Run inference'} <AgentIcon name="arrow" /></button>{running && <button type="button" className="button button-subtle agent-stop" onClick={stopGeneration}>Stop inference</button>}</div><div className="agent-prompt-toggles"><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label><label className="agent-walkthrough-toggle"><input type="checkbox" checked={compareMode} onChange={(event) => setCompareMode(event.target.checked)} /> Compare the same prompt across models</label>{compareMode && <span className="agent-compare-hint">{compareSelection.length < 2 ? 'Pick at least two models.' : 'Models run one at a time so each gets clean timing.'}</span>}</div></form>
           {error && <p className="solver-error" role="alert">{error}</p>}
-          {running && !answer && <p className="agent-stream-status" role="status">{workStatus}</p>}
-          {answer && <div className="agent-answer"><div className="agent-answer-heading"><div><strong>Model response</strong><span className="agent-answer-model">{model} · local</span></div><div className="agent-answer-tools">{lastInference && !running && <InferenceMeter metrics={lastInference} />}<button className="agent-copy-output" onClick={copyAnswer} aria-label="Copy Agent output"><AgentIcon name="copy" /> Copy output</button></div></div>{showWalkthrough && <WalkthroughProgress answer={answer} running={running} workStatus={workStatus} />}<div className="agent-answer-live" aria-live={running ? 'off' : 'polite'}><MathContent className="agent-answer-content" content={answer} /></div>{copyStatus && <p className="agent-copy-status" role="status">{copyStatus}</p>}</div>}
+          {running && !answer && !compareMode && <p className="agent-stream-status" role="status">{workStatus}</p>}
+          {compareMode && compareRuns.length > 0 && <div className="agent-compare-grid" aria-label="Model comparison results">{compareRuns.map((run) => <article className={`agent-answer agent-compare-card ${run.status}`} key={run.name}><div className="agent-answer-heading"><div><strong>{run.name}</strong><span className="agent-answer-model">{run.status === 'queued' ? 'queued' : run.status === 'running' ? 'generating…' : run.status === 'done' ? `done in ${(run.elapsedMs / 1000).toFixed(1)} s` : run.status === 'skipped' ? 'skipped' : run.status === 'stopped' ? 'stopped' : 'failed'}</span></div>{run.metrics && <InferenceMeter metrics={run.metrics} />}</div>{run.error ? <p className="solver-error">{run.error}</p> : run.answer ? <div className="agent-answer-live"><MathContent className="agent-answer-content" content={run.answer} /></div> : <p className="agent-compare-waiting">{run.status === 'running' ? 'Loading model and generating…' : 'Waiting for earlier models to finish…'}</p>}</article>)}</div>}
+          {!compareMode && answer && <div className="agent-answer"><div className="agent-answer-heading"><div><strong>Model response</strong><span className="agent-answer-model">{model} · local</span></div><div className="agent-answer-tools">{lastInference && !running && <InferenceMeter metrics={lastInference} />}<button className="agent-copy-output" onClick={copyAnswer} aria-label="Copy Agent output"><AgentIcon name="copy" /> Copy output</button></div></div>{showWalkthrough && <WalkthroughProgress answer={answer} running={running} workStatus={workStatus} />}<div className="agent-answer-live" aria-live={running ? 'off' : 'polite'}><MathContent className="agent-answer-content" content={answer} /></div>{copyStatus && <p className="agent-copy-status" role="status">{copyStatus}</p>}</div>}
         </section>
         <section className="agent-history-panel">
           <div className="agent-section-heading"><div><p className="eyebrow">INFERENCE HISTORY</p><h2>Recent performance</h2></div></div>

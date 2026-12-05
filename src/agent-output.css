@@ -58,3 +58,14 @@
 @media(prefers-reduced-motion:reduce){.agent-stream-indicator.active{animation:none}}
 .agent-stop{border-color:#7a1f1f!important;color:#ff8a8a!important}
 .agent-stop:hover{background:#2a0f0f!important;border-color:#c0392b!important}
+.agent-prompt-toggles{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:8px}
+.agent-compare-picker{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:200px}
+.agent-compare-chip{min-height:32px;padding:0 11px;border:1px solid #444;border-radius:999px;background:#2D2D2D;color:#CCC;font:600 11px 'Atkinson Hyperlegible Next',sans-serif;cursor:pointer}
+.agent-compare-chip:hover{border-color:#76B900}
+.agent-compare-chip.selected{background:#0D2B1A;border-color:#76B900;color:#76B900}
+.agent-compare-hint{color:#888;font-size:11px}
+.agent-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px}
+.agent-compare-card{margin-top:0}
+.agent-compare-card.running{border-color:#76B900}
+.agent-compare-card.error,.agent-compare-card.stopped{opacity:.8}
+.agent-compare-waiting{color:#888;font-size:12px;margin:0}
