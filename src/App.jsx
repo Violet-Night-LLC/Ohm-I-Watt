@@ -536,7 +536,7 @@ function App() {
     <div className="app-shell">
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
         <a className="brand" href="#" onClick={(event) => { event.preventDefault(); navigate('overview') }} aria-label="Ohm I Watt! home">
-          <img className="brand-wordmark" src="/ohmiwatt-wordmark.png" alt="Ohm I Watt!" />
+          <img className="brand-wordmark" src="/ohmiwatt-wordmark-circuit.svg" alt="Ohm I Watt!" />
         </a>
         <div className="sidebar-label">LEARN</div>
         <nav className="main-nav" aria-label="Main navigation">

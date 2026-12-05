@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ohmiwatt-shell-v2'
+const CACHE_NAME = 'ohmiwatt-shell-v3'
 const APP_SHELL = [
   '/',
   '/index.html',
   '/ohmiwatt-icon.png',
   '/ohmiwatt-wordmark.png',
+  '/ohmiwatt-wordmark-circuit.svg',
   '/favicon.ico',
   '/site.webmanifest',
 ]

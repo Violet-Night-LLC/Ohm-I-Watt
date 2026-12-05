@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/ohmiwatt-wordmark.png" alt="Ohm I Watt! logo" width="480" />
+  <img src="./public/ohmiwatt-wordmark-circuit.svg" alt="Ohm I Watt! logo" width="480" />
 </p>
 
 <h1 align="center">Physics you can make sense of.</h1>
@@ -161,6 +161,8 @@ server/
   index.js                Local Tutor, Agent, and Ollama API
 public/
   ohmiwatt-wordmark.png Horizontal Ohm I Watt! wordmark
+  ohmiwatt-wordmark-plain.png Wordmark text without its pill border (source for circuit frame)
+  ohmiwatt-wordmark-circuit.svg Wordmark framed by a simple-circuit border (sidebar + README)
   ohmiwatt-icon.png     Square app mark and touch icon
   favicon.ico           Browser favicon
   service-worker.js       Offline app-shell caching
