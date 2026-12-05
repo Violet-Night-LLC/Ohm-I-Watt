@@ -85,18 +85,84 @@ function renderNode(node, x, yMid, labels, values, out) {
 }
 
 
-export default function CircuitSchematic({ tree, values = {}, className = '' }) {
+const LEG = 30   // horizontal gap from net end to side leg
+const TOP = 24   // y of the top rail
+const DROP = 18  // stub length from top rail down to the network
+const BOTGAP = 34 // space below the network for the bottom rail
+const PADX = 26
+
+function LoopFrame({ size, empty, emf }) {
+  const leftX = PADX
+  const rightX = PADX + size.w + LEG * 2
+  const netX = leftX + LEG
+  const netTop = TOP + DROP
+  const yMid = netTop + size.h / 2
+  const bottomY = netTop + size.h + BOTGAP
+  const battX = (leftX + rightX) / 2
+  return {
+    leftX, rightX, netX, netTop, yMid, bottomY, battX,
+    w: rightX + PADX,
+    h: bottomY + 34,
+  }
+}
+
+export default function CircuitSchematic({ tree, values = {}, className = '', loop = false, emf = '' }) {
   const schematic = useMemo(() => {
     const labels = new Map()
     const leaves = collectLeaves(tree)
     leaves.forEach((leaf, index) => labels.set(leaf, `R${index + 1}`))
     const empty = leaves.length === 0
-    const size = empty ? { w: 170, h: 24 } : measureNet(tree)
-    const yMid = PAD + size.h / 2
     const out = []
-    if (!empty) renderNode(tree, PAD + 26, yMid, labels, values, out)
-    return { out, w: size.w + 2 * PAD + 52, h: size.h + 2 * PAD + 14, yMid, endX: PAD + 26 + size.w, empty }
-  }, [tree, values])
+    if (!loop) {
+      const size = empty ? { w: 170, h: 24 } : measureNet(tree)
+      const yMid = PAD + size.h / 2
+      if (!empty) renderNode(tree, PAD + 26, yMid, labels, values, out)
+      return { out, w: size.w + 2 * PAD + 52, h: size.h + 2 * PAD + 14, yMid, endX: PAD + 26 + size.w, empty }
+    }
+    const size = empty ? { w: 150, h: 24 } : measureNet(tree)
+    const frame = LoopFrame({ size, empty })
+    if (!empty) renderNode(tree, frame.netX, frame.yMid, labels, values, out)
+    return { ...frame, out, empty }
+  }, [tree, values, loop])
+
+  if (loop) {
+    const s = schematic
+    return (
+      <svg className={`cb-canvas ${className}`} viewBox={`0 0 ${s.w} ${s.h}`} role="img" aria-label="Circuit schematic">
+        {/* top rail + polarity marks */}
+        <line x1={s.leftX} y1={TOP} x2={s.rightX} y2={TOP} className="cb-wire" />
+        <text x={s.leftX + 12} y={TOP + 14} className="cb-label">+</text>
+        <text x={s.rightX - 12} y={TOP + 14} className="cb-label" textAnchor="end">−</text>
+        {/* current arrow on the top rail, flowing + → − */}
+        <polygon points={`${s.battX - 34},${TOP - 4} ${s.battX - 22},${TOP} ${s.battX - 34},${TOP + 4}`} className="cb-terminal" />
+        <text x={s.battX - 40} y={TOP - 8} className="cb-label" textAnchor="end">I</text>
+        {/* side legs */}
+        <line x1={s.leftX} y1={TOP} x2={s.leftX} y2={s.bottomY} className="cb-wire" />
+        <line x1={s.rightX} y1={TOP} x2={s.rightX} y2={s.bottomY} className="cb-wire" />
+        {/* stubs from the top rail down to the network */}
+        <line x1={s.netX} y1={TOP} x2={s.netX} y2={s.yMid} className="cb-wire" />
+        <line x1={s.netX + (s.rightX - s.leftX - LEG * 2)} y1={TOP} x2={s.netX + (s.rightX - s.leftX - LEG * 2)} y2={s.yMid} className="cb-wire" />
+        <circle cx={s.netX} cy={TOP} r="3" className="cb-terminal" />
+        <circle cx={s.netX + (s.rightX - s.leftX - LEG * 2)} cy={TOP} r="3" className="cb-terminal" />
+        {/* the resistor network */}
+        {s.out}
+        {s.empty && (
+          <>
+            <line x1={s.netX} y1={s.yMid} x2={s.netX + (s.rightX - s.leftX - LEG * 2)} y2={s.yMid} className="cb-wire cb-wire-empty" />
+            <text x={s.battX} y={s.yMid - 10} className="cb-label" textAnchor="middle">empty circuit</text>
+          </>
+        )}
+        {/* bottom rail interrupted by the battery: long plate = + (left), short = − */}
+        <line x1={s.leftX} y1={s.bottomY} x2={s.battX - 8} y2={s.bottomY} className="cb-wire" />
+        <line x1={s.battX + 8} y1={s.bottomY} x2={s.rightX} y2={s.bottomY} className="cb-wire" />
+        <line x1={s.battX - 4} y1={s.bottomY - 11} x2={s.battX - 4} y2={s.bottomY + 11} className="cb-wire cb-batt-long" />
+        <line x1={s.battX + 4} y1={s.bottomY - 5} x2={s.battX + 4} y2={s.bottomY + 5} className="cb-wire cb-batt-short" />
+        <text x={s.battX - 14} y={s.bottomY + 3} className="cb-label" textAnchor="end">+</text>
+        <text x={s.battX + 14} y={s.bottomY + 3} className="cb-label">−</text>
+        <text x={s.battX} y={s.bottomY + 24} className="cb-label" textAnchor="middle">{emf ? `ε = ${emf}` : 'ε'}</text>
+      </svg>
+    )
+  }
 
   return (
     <svg className={`cb-canvas ${className}`} viewBox={`0 0 ${schematic.w} ${schematic.h}`} role="img" aria-label="Circuit schematic">

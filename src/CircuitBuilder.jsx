@@ -97,7 +97,7 @@ export default function CircuitBuilder({ onApply }) {
         <h3>Piece the diagram together instead</h3>
         <p>Pick the outer loop type, then add resistors or nested sections with the buttons on each part. The solver line writes itself — no model guesses your topology.</p>
       </div>
-      <CircuitSchematic tree={tree} values={values} />
+      <CircuitSchematic tree={tree} values={values} loop emf={supplyKind === 'V' && supplyValue.trim() ? supplyValue.trim() : ''} />
       <p className="cb-expression"><span>Topology</span><code>net = {netInput(tree) || '…'}</code></p>
       <div className="cb-root-kind" role="group" aria-label="Outer loop type">
         <span className="cb-root-label">Outer loop</span>
