@@ -4,7 +4,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 490" role
   <title id="title">Ohm I Watt!</title>
   <desc id="description">The Ohm I Watt! wordmark inside a thin lime circuit border: resistor R on top, source EMF on the bottom, current arrow I on the left.</desc>
   <rect x="30" y="80" width="980" height="360" rx="56" fill="#000000"/>
-  <image href="data:image/png;base64,${b64}" x="140" y="141" width="760" height="239"/>
+  <image href="data:image/png;base64,${b64}" x="45" y="118" width="920" height="290"/>
   <g stroke="#8DC63F" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path d="M 430 80 L 86 80 Q 30 80 30 136 L 30 384 Q 30 440 86 440 L 490 440"/>
     <path d="M 550 440 L 954 440 Q 1010 440 1010 384 L 1010 136 Q 1010 80 954 80 L 610 80"/>
