@@ -27,7 +27,7 @@ const UNIT_MAP = [
   { pattern: /^(mv)$/i, sym: 'V', mult: 1e-3 },
   { pattern: /^(v|volt|volts)$/i, sym: 'V', mult: 1 },
   { pattern: /^(kohm|kΩ)$/i, sym: 'R', mult: 1e3 },
-  { pattern: /^(mohm|mΩ|megohm)$/i, sym: 'R', mult: 1e6 },
+  { pattern: /^(mohm|mΩ|megohm|meg)$/i, sym: 'R', mult: 1e6 },
   { pattern: /^(ohm|ohms|ω|Ω)$/i, sym: 'R', mult: 1 },
   { pattern: /^(ma)$/i, sym: 'I', mult: 1e-3 },
   { pattern: /^(µa|ua|μa)$/i, sym: 'I', mult: 1e-6 },
@@ -61,7 +61,7 @@ export function extractGivens (text) {
     push(sym, match[2], match[0])
   }
 
-  const unitPattern = new RegExp(`(${NUMBER})\\s*(megaohm|megohm|kohm|kΩ|mohm|mΩ|ohm|ohms|ω|Ω|mv|ma|µa|ua|μa|m\\/s|ms-1|mm2|mm²|mm\\^2|cm2|cm²|cm\\^2|m2|m²|m\\^2|cm-3|cm⁻³|cm\\^-3|m-3|m⁻³|m\\^-3|kw|mw|volts?|amps?|amperes?|watts?|coulombs?|seconds?|secs?|v|a|w|s|c)(?=$|[^A-Za-z0-9Ωωµ²³])`, 'gi')
+  const unitPattern = new RegExp(`(${NUMBER})\\s*(megaohm|megohm|meg|kohm|kΩ|mohm|mΩ|ohm|ohms|ω|Ω|mv|ma|µa|ua|μa|m\\/s|ms-1|mm2|mm²|mm\\^2|cm2|cm²|cm\\^2|m2|m²|m\\^2|cm-3|cm⁻³|cm\\^-3|m-3|m⁻³|m\\^-3|kw|mw|volts?|amps?|amperes?|watts?|coulombs?|seconds?|secs?|v|a|w|s|c)(?=$|[^A-Za-z0-9Ωωµ²³])`, 'gi')
   for (const match of text.matchAll(unitPattern)) {
     const unit = match[2].toLowerCase().replace('mega', 'm')
     const entry = UNIT_MAP.find((item) => item.pattern.test(unit))
@@ -82,6 +82,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'Series/Parallel',
     keywords: [['series', 6], ['parallel', 6], ['in series', 7], ['in parallel', 7], ['equivalent resistance', 7], ['resistor network', 5], ['combination of resistors', 6], ['network', 2], ['combined', 2], ['resistor', 1], ['resistance', 1]],
+    negativeKeywords: [['diode', -3], ['transistor', -3], ['bjt', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['drift', -3], ['doping', -3], ['carrier', -3], ['pn junction', -3], ['base current', -3], ['collector', -3], ['emitter', -3], ['gate', -3], ['drain', -3], ['source', -3], ['threshold', -3], ['pinch', -3], ['saturation current', -3], ['ideality', -3]],
     principles: [
       'Resistors in series share one current — resistances add, and the voltage divider gives each a share proportional to R.',
       'Resistors in parallel share one voltage — reciprocals add (product over sum for two), and the current divider splits I.',
@@ -93,6 +94,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'Drift Velocity',
     keywords: [['drift', 7], ['carrier density', 6], ['number density', 6], ['free electrons per', 6], ['conduction electron', 5], ['electron density', 5], ['cross-section', 3], ['cross section', 3], ['mean drift', 7]],
+    negativeKeywords: [['diode', -3], ['transistor', -3], ['bjt', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['doping', -3], ['pn junction', -3], ['base current', -3], ['collector', -3], ['gate', -3], ['drain', -3], ['threshold', -3], ['pinch', -3], ['saturation current', -3], ['ideality', -3], ['series', -2], ['parallel', -2], ['equivalent resistance', -2]],
     principles: [
       'Current is a slow bulk drift of a huge carrier population: I = n e A v_d.',
       'Solve for v_d with the carrier density n, wire area A, current I, and electron charge e.'
@@ -103,6 +105,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'Carrier Concentration',
     keywords: [['doping', 6], ['doped', 5], ['donor', 5], ['acceptor', 5], ['intrinsic', 4], ['n-type', 6], ['p-type', 6], ['carrier concentration', 7], ['mass action', 6], ['hole concentration', 6], ['electron concentration', 6], ['majority carrier', 5], ['minority carrier', 5]],
+    negativeKeywords: [['diode', -2], ['transistor', -3], ['bjt', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['drift', -3], ['series', -2], ['parallel', -2], ['equivalent resistance', -2], ['base current', -3], ['collector', -3], ['gate', -3], ['drain', -3], ['threshold', -3], ['pinch', -3], ['saturation current', -2], ['ideality', -2]],
     principles: [
       'Doping fixes the majority carrier density: n ≈ N_d for donors, p ≈ N_a for acceptors.',
       'The mass action law n·p = n_i² then gives the minority carrier density.'
@@ -113,6 +116,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'Diode Equation',
     keywords: [['diode', 7], ['saturation current', 6], ['forward bias', 5], ['reverse bias', 4], ['ideality', 6], ['shockley', 6], ['pn junction', 5], ['p-n junction', 5], ['junction current', 5], ['knee voltage', 4]],
+    negativeKeywords: [['transistor', -3], ['bjt', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['drift', -3], ['doping', -2], ['carrier concentration', -2], ['base current', -3], ['collector', -3], ['gate', -3], ['drain', -3], ['threshold', -2], ['pinch', -2], ['series', -2], ['parallel', -2], ['equivalent resistance', -2]],
     principles: [
       'Diode current grows exponentially with forward voltage — the Shockley equation.',
       'V_T = kT/q ≈ 25.9 mV at 300 K; the ideality factor n sits between 1 and 2.'
@@ -123,6 +127,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'BJT Gains',
     keywords: [['bjt', 7], ['transistor', 5], ['base current', 6], ['collector current', 6], ['emitter current', 5], ['current gain', 5], ['common emitter', 5], ['common base', 5], ['beta', 4], ['npn', 4], ['pnp', 4]],
+    negativeKeywords: [['diode', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['drift', -3], ['doping', -3], ['carrier concentration', -3], ['pn junction', -2], ['gate', -3], ['drain', -3], ['source', -3], ['threshold', -2], ['pinch', -2], ['saturation current', -2], ['ideality', -2], ['series', -2], ['parallel', -2], ['equivalent resistance', -2]],
     principles: [
       'A small base current controls a large collector current: I_C = β I_B.',
       'Charge conservation splits the emitter current: I_E = I_B + I_C, and α = β/(1+β).'
@@ -133,6 +138,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'JFET/MOSFET',
     keywords: [['jfet', 8], ['mosfet', 8], ['fet', 5], ['field effect', 5], ['gate', 3], ['drain', 5], ['pinch', 5], ['pinch-off', 6], ['vgs', 5], ['v_gs', 5], ['vth', 4], ['v_th', 4], ['threshold voltage', 4], ['idss', 6], ['square law', 5], ['transconductance', 4], ['saturation region', 4], ['source', 1]],
+    negativeKeywords: [['diode', -3], ['bjt', -3], ['transistor', -2], ['drift', -3], ['doping', -3], ['carrier concentration', -3], ['base current', -3], ['collector', -3], ['emitter', -3], ['pn junction', -2], ['saturation current', -2], ['ideality', -2], ['series', -2], ['parallel', -2], ['equivalent resistance', -2]],
     principles: [
       'Gate voltage — not gate current — controls the channel: FETs are voltage-controlled devices.',
       'JFET square law: I_D = I_DSS(1 − V_GS/V_P)². MOSFET saturation: I_D = k(V_GS − V_th)².'
@@ -143,6 +149,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: 'Power',
     keywords: [['power', 7], ['watt', 4], ['wattage', 5], ['dissipat', 6], ['heat', 3], ['heating', 4], ['joule heating', 6], ['kilowatt', 4], ['kwh', 4], ['kw-h', 4], ['bulb', 4], ['rated', 3], ['rating', 3], ['energy consumed', 5], ['electric energy', 4], ['energy', 1]],
+    negativeKeywords: [['diode', -2], ['transistor', -2], ['bjt', -2], ['fet', -2], ['jfet', -2], ['mosfet', -2], ['drift', -2], ['doping', -2], ['carrier', -2], ['base current', -2], ['collector', -2], ['gate', -2], ['drain', -2], ['threshold', -2], ['pinch', -2], ['saturation current', -2], ['ideality', -2]],
     principles: [
       'Electric power is energy converted per second: P = VI.',
       'Pick the form matching the knowns: P = I²R when current is common (series), P = V²/R when voltage is common (parallel, mains).',
@@ -154,6 +161,7 @@ export const PROBLEM_DOMAINS = [
   {
     mode: "Ohm's Law",
     keywords: [['ohm', 5], ['ohms', 4], ['voltage across', 4], ['potential difference', 4], ['current through', 3], ['volt', 2], ['ampere', 2], ['amp', 1], ['resistor', 1], ['resistance', 1], ['current', 1], ['voltage', 1]],
+    negativeKeywords: [['diode', -3], ['transistor', -3], ['bjt', -3], ['fet', -3], ['jfet', -3], ['mosfet', -3], ['drift', -3], ['doping', -3], ['carrier concentration', -3], ['base current', -3], ['collector', -3], ['emitter', -3], ['gate', -3], ['drain', -3], ['source', -3], ['threshold', -3], ['pinch', -3], ['saturation current', -3], ['ideality', -3], ['series', -2], ['parallel', -2], ['equivalent resistance', -2], ['resistor network', -2], ['combination of resistors', -2]],
     principles: [
       'Ohm\'s law ties the three circuit quantities together: V = IR.',
       'Any two of voltage, current, and resistance determine the third.'
@@ -222,6 +230,12 @@ export function classifyProblem (text) {
       let score = 0
       for (const [keyword, weight] of domain.keywords) {
         if (lower.includes(keyword)) score += weight
+      }
+      // Apply negative keywords to reduce false positives
+      if (domain.negativeKeywords) {
+        for (const [negKeyword, negWeight] of domain.negativeKeywords) {
+          if (lower.includes(negKeyword)) score += negWeight // negWeight is negative
+        }
       }
       return { mode: domain.mode, score }
     })

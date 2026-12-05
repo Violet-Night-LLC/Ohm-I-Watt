@@ -317,9 +317,9 @@ function carrierConcentrationProblem(level) {
         `n = ${ni.toExponential(1)} cm⁻³, p = ${ni.toExponential(1)} cm⁻³`,
       ]),
       steps: [
-        `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+        `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
         `Use mass action law: $p = n_i^2 / n = (1.5\\times10^{10})^2 / ${Nd.toExponential(1)}$.`,
-        `Hole concentration: $p = ${p.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+        `Hole concentration: $p = ${p.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
       ],
     }
   } else if (type === 2) {
@@ -340,9 +340,9 @@ function carrierConcentrationProblem(level) {
         `n = ${ni.toExponential(1)} cm⁻³, p = ${ni.toExponential(1)} cm⁻³`,
       ]),
       steps: [
-        `For p-type: $p \\approx N_a = ${Na.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+        `For p-type: $p \\approx N_a = ${Na.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
         `Use mass action law: $n = n_i^2 / p = (1.5\\times10^{10})^2 / ${Na.toExponential(1)}$.`,
-        `Electron concentration: $n = ${n.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+        `Electron concentration: $n = ${n.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
       ],
     }
   } else {
@@ -543,7 +543,7 @@ export function createAppliedProblem(field, level = 1) {
         answer,
         options: shuffledOptions(answer, [`${formatNumber(I + 0.2)} A`, `${formatNumber(I + 0.5)} A`, `${formatNumber(Math.max(0.1, I - 0.2))} A`]),
         steps: [
-          `Total series resistance: $R_{\\text{eq}} = ${R1} + ${R2} + ${R3} = ${Rtotal}\,\Omega$.`,
+          `Total series resistance: $R_{\\text{eq}} = ${R1} + ${R2} + ${R3} = ${Rtotal}\\,\\Omega$.`,
           `Apply Ohm's Law: $I = V / R_{\\text{eq}} = ${V} / ${Rtotal}$.`,
           `The circuit current is $${answer}$.`,
         ],
@@ -564,7 +564,7 @@ export function createAppliedProblem(field, level = 1) {
         answer,
         options: shuffledOptions(answer, [`${formatNumber(I + 0.2)} A`, `${formatNumber(I + 0.5)} A`, `${formatNumber(Math.max(0.1, I - 0.2))} A`]),
         steps: [
-          `Parallel equivalent: $R_{\\text{eq}} = \\frac{${R1} \\times ${R2}}{${R1} + ${R2}} = ${formatNumber(Rparallel)}\,\Omega$.`,
+          `Parallel equivalent: $R_{\\text{eq}} = \\frac{${R1} \\times ${R2}}{${R1} + ${R2}} = ${formatNumber(Rparallel)}\\,\\Omega$.`,
           `Total current: $I = V / R_{\\text{eq}} = ${V} / ${formatNumber(Rparallel)}$.`,
           `The battery supplies $${answer}$.`,
         ],
@@ -587,8 +587,8 @@ export function createAppliedProblem(field, level = 1) {
         answer,
         options: shuffledOptions(answer, [`${formatNumber(I + 0.2)} A`, `${formatNumber(I + 0.5)} A`, `${formatNumber(Math.max(0.1, I - 0.2))} A`]),
         steps: [
-          `Parallel part: $R_{23} = \\frac{${R2} \\times ${R3}}{${R2} + ${R3}} = ${formatNumber(R23)}\,\Omega$.`,
-          `Total: $R_{\\text{eq}} = ${R1} + ${formatNumber(R23)} = ${formatNumber(Rtotal)}\,\Omega$.`,
+          `Parallel part: $R_{23} = \\frac{${R2} \\times ${R3}}{${R2} + ${R3}} = ${formatNumber(R23)}\\,\\Omega$.`,
+          `Total: $R_{\\text{eq}} = ${R1} + ${formatNumber(R23)} = ${formatNumber(Rtotal)}\\,\\Omega$.`,
           `Current: $I = ${V} / ${formatNumber(Rtotal)} = ${answer}$.`,
         ],
       }
@@ -616,9 +616,9 @@ export function createAppliedProblem(field, level = 1) {
           `n = ${ni.toExponential(1)} cm⁻³, p = ${ni.toExponential(1)} cm⁻³`,
         ]),
         steps: [
-          `For n-type at room temperature: $n \\approx N_d = ${Nd.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+          `For n-type at room temperature: $n \\approx N_d = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
           `Mass action law: $p = n_i^2 / n = (1.5\\times10^{10})^2 / ${Nd.toExponential(1)}$.`,
-          `Hole concentration: $p = ${p.toExponential(1)}\,\mathrm{cm}^{-3}$ (minority carriers).`,
+          `Hole concentration: $p = ${p.toExponential(1)}\\,\\mathrm{cm}^{-3}$ (minority carriers).`,
         ],
       }
     } else if (type === 2) {
@@ -643,7 +643,7 @@ export function createAppliedProblem(field, level = 1) {
         ]),
         steps: [
           `Shockley diode equation: $I = I_0 [e^{qV/nkT} - 1]$.`,
-          `At 300 K, $kT/q \\approx 0.0259\,\mathrm{V}$.`,
+          `At 300 K, $kT/q \\approx 0.0259\\,\\mathrm{V}$.`,
           `Exponent: ${V} / (${n} \\times 0.0259) \\approx ${exponent.toFixed(1)}.`,
           `Forward current: $I \\approx ${answer}$.`,
         ],
@@ -686,8 +686,8 @@ export function createAppliedProblem(field, level = 1) {
     answer,
     options: shuffledOptions(answer, [`${formatNumber(P + 1)} W`, `${formatNumber(P + 2)} W`, `${formatNumber(Math.max(0.1, P - 1))} W`]),
     steps: [
-      `Total resistance: $R_{\\text{eq}} = ${R1} + ${R2} = ${Rtotal}\,\Omega$.`,
-      `Current: $I = V / R_{\\text{eq}} = ${V} / ${Rtotal} = ${formatNumber(I)}\,\mathrm{A}$.`,
+      `Total resistance: $R_{\\text{eq}} = ${R1} + ${R2} = ${Rtotal}\\,\\Omega$.`,
+      `Current: $I = V / R_{\\text{eq}} = ${V} / ${Rtotal} = ${formatNumber(I)}\\,\\mathrm{A}$.`,
       `Power: $P = I^2 R = ${formatNumber(I)}^2 \\times ${Rtotal} = ${answer}$.`,
     ],
   }
@@ -751,10 +751,54 @@ function quantityOf(expr, values) {
   return typeof coef === 'number' && Number.isFinite(coef) ? { coef, sym: uniq[0] || null } : null
 }
 
+function validateNetExpression(text) {
+  const expr = String(text).trim()
+  if (!expr) throw new Error('Empty network expression.')
+  // Check for balanced parentheses
+  let depth = 0
+  for (let i = 0; i < expr.length; i++) {
+    if (expr[i] === '(') depth++
+    else if (expr[i] === ')') {
+      depth--
+      if (depth < 0) throw new Error(`Unbalanced parenthesis at position ${i}: unexpected ')'`)
+    }
+  }
+  if (depth > 0) throw new Error(`Unbalanced parenthesis: ${depth} unclosed '('`)
+  // Check for invalid characters (allow = for inline values, * for multiplication)
+  const invalid = expr.match(/[^A-Za-z0-9_β|()+.=*\s]/g)
+  if (invalid) throw new Error(`Invalid character '${invalid[0]}' in network expression. Use only resistor refs (R1, R2...), + for series, || for parallel, = for inline values, * for multiplication, and parentheses.`)
+  // Check for empty groups like () or (||)
+  if (/\(\s*\)/.test(expr)) throw new Error('Empty group () found — each group must contain at least one resistor.')
+  if (/\(\s*\|\|/.test(expr) || /\|\|\s*\)/.test(expr)) throw new Error('Group starts or ends with || — use (R1 || R2) not (|| R2) or (R1 ||).')
+  // Check for consecutive operators
+  if (/\|\|\s*\|\|/.test(expr)) throw new Error('Consecutive || operators — use (R1 || R2 || R3) not (R1 || || R3).')
+  if (/\+\s*\+/.test(expr)) throw new Error('Consecutive + operators — use (R1 + R2 + R3) not (R1 + + R3).')
+  // Check for missing operator between refs (ref ref without operator)
+  if (/[A-Za-z][A-Za-z0-9_β]*\s+[A-Za-z][A-Za-z0-9_β]*/.test(expr)) {
+    const bad = expr.match(/([A-Za-z][A-Za-z0-9_β]*)\s+([A-Za-z][A-Za-z0-9_β]*)/)
+    throw new Error(`Missing operator between '${bad[1]}' and '${bad[2]}' — use + for series or || for parallel.`)
+  }
+  // Check for dangling operators at start/end
+  if (/^\s*(\+|\|\|)/.test(expr)) throw new Error('Expression cannot start with + or ||.')
+  if (/(\+|\|\|)\s*$/.test(expr)) throw new Error('Expression cannot end with + or ||.')
+  // Check for resistor ref followed by + or || without closing paren (e.g., "R1 +")
+  if (/[A-Za-z][A-Za-z0-9_β]*\s*[+|]+\s*$/.test(expr)) throw new Error('Expression ends with an operator — add a resistor after it.')
+  return true
+}
+
 function parseNet(text) {
-  const tokens = String(text).match(/\|\||[A-Za-zβ][A-Za-z0-9_β]*|\d+(?:\.\d+)?|[()+]/g) || []
+  // Tokenize: handle ||, +, (, ), =, *, identifiers, numbers
+  // Pad operators with spaces so tokens separate cleanly (|| first — it's two chars)
+  const spaced = String(text)
+    .replace(/\|\|/g, ' || ')
+    .replace(/([+()=*])/g, ' $1 ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const tokens = spaced.match(/\|\||=|[A-Za-zβ][A-Za-z0-9_β]*|\d+(?:\.\d+)?|[+()*]/g) || []
   let pos = 0
   const peek = () => tokens[pos]
+  const inlineValues = {}
+
   function parseFactor() {
     const token = tokens[pos++]
     if (token === undefined) throw new Error('The network expression ends unexpectedly.')
@@ -765,6 +809,18 @@ function parseNet(text) {
       return node
     }
     if (/^\d/.test(token)) return { num: parseFloat(token) }
+    if (!/^[A-Za-zβ]/.test(token)) throw new Error(`Unexpected '${token}' in the network expression.`)
+    // Check for inline assignment: R1 = 10 or R1 = 2*R0 (value runs until +, ||, ), or =)
+    if (peek() === '=') {
+      pos++ // consume '='
+      let valExpr = ''
+      while (pos < tokens.length && ![')', '+', '||', '='].includes(tokens[pos])) {
+        valExpr += tokens[pos++]
+      }
+      if (!valExpr) throw new Error(`Expected a value after '=' for ${token}.`)
+      inlineValues[token] = valExpr
+      return { ref: token }
+    }
     return { ref: token }
   }
   function parseTerm() {
@@ -779,7 +835,7 @@ function parseNet(text) {
   }
   const tree = parseExpr()
   if (pos < tokens.length) throw new Error('Could not parse the network — check the brackets and symbols.')
-  return tree
+  return { tree, inlineValues }
 }
 
 function netResistance(node, quant) {
@@ -833,119 +889,348 @@ function renderCoefUnit(coef, unit) {
   return `(${frac.n}/${frac.d})·${unit}`
 }
 
+// Parse all key=value pairs from an expression, returning a Map of key -> numeric value.
+// Handles scientific notation, symbolic expressions (2*R0), and implicit multiplication.
+function parseAllAssignments(expression) {
+  const normalized = expression.replaceAll('−', '-').replaceAll('×', '*').replaceAll(';', ',')
+  const assignments = new Map()
+  // Match patterns like "R1 = 10", "V = 12", "R2 = 2*R1", "net = R1 || R2", "find P3"
+  const pattern = /([A-Za-z][A-Za-z0-9_]*)\s*=\s*([^,]+)/g
+  for (const match of normalized.matchAll(pattern)) {
+    const key = match[1].trim()
+    const value = match[2].trim()
+    if (key && value) assignments.set(key.toLowerCase(), value)
+  }
+  return assignments
+}
+
+// Extract find target from expression (e.g., "find P3" or "P3 = ?")
+function parseFindTarget(expression) {
+  const findMatch = expression.match(/\bfind\s*[:=]?\s*([A-Za-z][\w]*)/i) || expression.match(/,\s*([A-Za-z][\w]*)\s*=\s*\\?\s*$/)
+  return findMatch ? findMatch[1].toLowerCase() : null
+}
+
+// Validate that a value string can be parsed as a number (possibly with scientific notation)
+function validateNumericValue(valueStr, key, expression) {
+  const trimmed = valueStr.trim()
+  if (!trimmed) return { ok: false, msg: `Empty value for ${key}` }
+  // Check for common issues
+  if (/[^0-9.eE+\-*/().\s]/.test(trimmed)) {
+    const badChar = trimmed.match(/[^0-9.eE+\-*/().\s]/)[0]
+    return { ok: false, msg: `Invalid character '${badChar}' in value for ${key} (near position ${expression.indexOf(trimmed)})` }
+  }
+  const num = parseFloat(trimmed.replace(/[*/()]/g, ''))
+  if (!Number.isFinite(num)) return { ok: false, msg: `Could not parse numeric value for ${key}: "${trimmed}"` }
+  return { ok: true }
+}
+
+// Check if input provides more independent variables than the mode needs.
+// Returns warning message string or null if OK.
+function checkOverdetermined(mode, assignments) {
+  const provided = new Set(assignments.keys())
+  // Define the minimum variable sets needed for each mode
+  const requirements = {
+    "Ohm's Law": [
+      new Set(['v', 'r']),      // V, R -> I
+      new Set(['i', 'r']),      // I, R -> V
+      new Set(['v', 'i']),      // V, I -> R
+    ],
+    'Power': [
+      new Set(['v', 'i']),      // V, I -> P
+      new Set(['i', 'r']),      // I, R -> P
+      new Set(['v', 'r']),      // V, R -> P
+    ],
+    'Drift Velocity': [
+      new Set(['n', 'a', 'i']), // n, A, I -> v_d
+    ],
+    'Carrier Concentration': [
+      new Set(['nd', 'ni']),    // Nd, ni -> p (or Na, ni -> n)
+      new Set(['na', 'ni']),
+    ],
+    'Diode Equation': [
+      new Set(['i0', 'v']),     // I0, V -> I (n optional)
+      new Set(['i0', 'v', 'n']),
+    ],
+    'BJT Gains': [
+      new Set(['beta', 'ib']),  // beta, IB -> IC
+      new Set(['ic', 'ib']),    // IC, IB -> beta
+      new Set(['alpha']),       // alpha -> beta
+    ],
+    'JFET/MOSFET': [
+      new Set(['idss', 'vp', 'vgs']),  // JFET
+      new Set(['k', 'vth', 'vgs']),    // MOSFET
+    ],
+    'Series/Parallel': null,  // Complex - handled separately
+  }
+  const req = requirements[mode]
+  if (!req) return null
+
+  // Check if any valid requirement set is satisfied
+  let satisfied = false
+  for (const r of req) {
+    if ([...r].every((k) => provided.has(k))) {
+      satisfied = true
+      break
+    }
+  }
+  if (!satisfied) return null // Under-determined - let the specific parser handle it
+
+  // Count total provided variables that are relevant to this mode
+  const relevantKeys = new Set(req.flatMap((s) => [...s]))
+  const extra = [...provided].filter((k) => relevantKeys.has(k)).length
+  const minNeeded = Math.min(...req.map((s) => s.size))
+
+  if (extra > minNeeded) {
+    const used = [...provided].filter((k) => relevantKeys.has(k)).join(', ').toUpperCase()
+    return `Note: You provided ${extra} values (${used}) but only ${minNeeded} are needed. The solver will use the first valid pair.`
+  }
+  return null
+}
+
+// Extract the first valid variable pair for a mode, returning { key1, val1, key2, val2, formula }
+// or null if no valid pair found.
+function extractFirstValidPair(mode, assignments) {
+  const pairs = {
+    "Ohm's Law": [
+      { keys: ['v', 'r'], formula: 'I = V / R', compute: (v, r) => v / r, unit: 'A', label: 'I' },
+      { keys: ['i', 'r'], formula: 'V = I × R', compute: (i, r) => i * r, unit: 'V', label: 'V' },
+      { keys: ['v', 'i'], formula: 'R = V / I', compute: (v, i) => v / i, unit: 'Ω', label: 'R' },
+    ],
+    'Power': [
+      { keys: ['v', 'i'], formula: 'P = V × I', compute: (v, i) => v * i, unit: 'W', label: 'P' },
+      { keys: ['i', 'r'], formula: 'P = I²R', compute: (i, r) => i * i * r, unit: 'W', label: 'P' },
+      { keys: ['v', 'r'], formula: 'P = V²/R', compute: (v, r) => v * v / r, unit: 'W', label: 'P' },
+    ],
+  }
+  const modePairs = pairs[mode]
+  if (!modePairs) return null
+
+  for (const pair of modePairs) {
+    const [k1, k2] = pair.keys
+    if (assignments.has(k1) && assignments.has(k2)) {
+      const v1 = parseFloat(assignments.get(k1))
+      const v2 = parseFloat(assignments.get(k2))
+      if (Number.isFinite(v1) && Number.isFinite(v2)) {
+        return { ...pair, val1: v1, val2: v2, key1: k1, key2: k2, answer: `${pair.label} = ${formatNumber(pair.compute(v1, v2))} ${pair.unit}` }
+      }
+    }
+  }
+  return null
+}
+
 export function solveMathInput(mode, input) {
+  // Optional "precision = N" in the input controls decimal places (0–10, default 4)
+  const precisionMatch = String(input).match(/\b(?:precision|decimals|dp)\s*=\s*(\d{1,2})/i)
+  const prev = defaultPrecision
+  if (precisionMatch) defaultPrecision = Math.min(10, Math.max(0, parseInt(precisionMatch[1], 10)))
+  try {
+    return solveMathInputImpl(mode, input)
+  } finally {
+    defaultPrecision = prev
+  }
+}
+
+function solveMathInputImpl(mode, input) {
   const expression = input.trim().replaceAll('−', '-').replaceAll('×', '*')
   if (!expression) throw new Error('Type a problem first, and we\'ll work through it together.')
 
+  // Parse all assignments for overdetermined check (all modes except Series/Parallel which has its own parser)
+  const assignments = mode !== 'Series/Parallel' ? parseAllAssignments(expression) : new Map()
+  const overdeterminedWarning = mode !== 'Series/Parallel' ? checkOverdetermined(mode, assignments) : null
+
+  // Validate all parsed assignments early for better error messages
+  if (mode !== 'Series/Parallel') {
+    for (const [key, value] of assignments) {
+      const check = validateNumericValue(value, key.toUpperCase(), expression)
+      if (!check.ok) throw new Error(check.msg)
+    }
+  }
+
   if (mode === "Ohm's Law") {
-    const match = expression.match(/V\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*R\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match) {
-      const V = parseFloat(match[1])
-      const R = parseFloat(match[2])
-      if (R === 0) throw new Error('Resistance cannot be zero.')
-      const I = V / R
-      const answer = `I = ${formatNumber(I)} A`
-      return {
-        skill: mode,
-        answer,
-        steps: [
+    const find = parseFindTarget(expression)
+    const hasV = assignments.has('v')
+    const hasI = assignments.has('i')
+    const hasR = assignments.has('r')
+
+    // If find target specified, compute that specific value
+    if (find) {
+      if (find === 'i' && hasV && hasR) {
+        const V = parseFloat(assignments.get('v'))
+        const R = parseFloat(assignments.get('r'))
+        if (R === 0) throw new Error('Resistance cannot be zero.')
+        const I = V / R
+        const answer = `I = ${formatNumber(I)} A`
+        const steps = [
+          `Principle: With voltage and resistance known, current is determined by Ohm's Law.`,
           `Use Ohm's Law: $I = V / R$.`,
           `Substitute: $I = ${V} / ${R}$.`,
           `The current is $${answer}$.`,
-        ],
+        ]
+        if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+        return { skill: mode, answer, steps }
       }
-    }
-    const match2 = expression.match(/I\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*R\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match2) {
-      const I = parseFloat(match2[1])
-      const R = parseFloat(match2[2])
-      const V = I * R
-      const answer = `V = ${V} V`
-      return {
-        skill: mode,
-        answer,
-        steps: [
+      if (find === 'v' && hasI && hasR) {
+        const I = parseFloat(assignments.get('i'))
+        const R = parseFloat(assignments.get('r'))
+        const V = I * R
+        const answer = `V = ${V} V`
+        const steps = [
+          `Principle: With current and resistance known, voltage is determined by Ohm's Law.`,
           `Use Ohm's Law: $V = I \\times R$.`,
           `Substitute: $V = ${I} \\times ${R}$.`,
           `The voltage is $${answer}$.`,
-        ],
+        ]
+        if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+        return { skill: mode, answer, steps }
       }
-    }
-    const match3 = expression.match(/V\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*I\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match3) {
-      const V = parseFloat(match3[1])
-      const I = parseFloat(match3[2])
-      if (I === 0) throw new Error('Current cannot be zero.')
-      const R = V / I
-      const answer = `R = ${formatNumber(R)} Ω`
-      return {
-        skill: mode,
-        answer,
-        steps: [
+      if (find === 'r' && hasV && hasI) {
+        const V = parseFloat(assignments.get('v'))
+        const I = parseFloat(assignments.get('i'))
+        if (I === 0) throw new Error('Current cannot be zero.')
+        const R = V / I
+        const answer = `R = ${formatNumber(R)} Ω`
+        const steps = [
+          `Principle: With voltage and current known, resistance is determined by Ohm's Law.`,
           `Use Ohm's Law: $R = V / I$.`,
           `Substitute: $R = ${V} / ${I}$.`,
           `The resistance is $${answer}$.`,
-        ],
+        ]
+        if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+        return { skill: mode, answer, steps }
       }
+      throw new Error(`Cannot find "${find}" with the given values. Provide the two other quantities.`)
+    }
+
+    // No find target - use first valid pair (existing behavior)
+    const pair = extractFirstValidPair("Ohm's Law", assignments)
+    if (pair) {
+      let subStep = ''
+      let principle = ''
+      if (pair.formula === 'I = V / R') {
+        subStep = `Substitute: $I = ${pair.val1} / ${pair.val2}$.`
+        principle = `Principle: With voltage and resistance known, current follows from Ohm's Law.`
+      } else if (pair.formula === 'V = I × R') {
+        subStep = `Substitute: $V = ${pair.val1} \\times ${pair.val2}$.`
+        principle = `Principle: With current and resistance known, voltage follows from Ohm's Law.`
+      } else {
+        subStep = `Substitute: $R = ${pair.val1} / ${pair.val2}$.`
+        principle = `Principle: With voltage and current known, resistance follows from Ohm's Law.`
+      }
+      const steps = [
+        principle,
+        `Use Ohm's Law: $${pair.formula}$.`,
+        subStep,
+        `The ${pair.label} is $${pair.answer}$.`,
+      ]
+      if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+      return { skill: mode, answer: pair.answer, steps }
     }
     throw new Error('Try a format like "V = 12, R = 6" or "I = 2, R = 6" or "V = 12, I = 2"')
   }
 
   if (mode === 'Power') {
-    const match = expression.match(/V\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*I\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match) {
-      const V = parseFloat(match[1])
-      const I = parseFloat(match[2])
-      const P = V * I
-      const answer = `P = ${P} W`
-      return {
-        skill: mode,
-        answer,
-        steps: [
-          `Use the power formula: $P = V \\times I$.`,
-          `Substitute: $P = ${V} \\times ${I}$.`,
-          `The power is $${answer}$.`,
-        ],
+    const find = parseFindTarget(expression)
+    const hasV = assignments.has('v')
+    const hasI = assignments.has('i')
+    const hasR = assignments.has('r')
+
+    if (find) {
+      if (find === 'p') {
+        if (hasV && hasI) {
+          const V = parseFloat(assignments.get('v'))
+          const I = parseFloat(assignments.get('i'))
+          const P = V * I
+          const answer = `P = ${P} W`
+          const steps = [
+            `Principle: With voltage and current known, use P = V × I (power is energy per time).`,
+            `Use the power formula: $P = V \\times I$.`,
+            `Substitute: $P = ${V} \\times ${I}$.`,
+            `The power is $${answer}$.`,
+          ]
+          if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+          return { skill: mode, answer, steps }
+        }
+        if (hasI && hasR) {
+          const I = parseFloat(assignments.get('i'))
+          const R = parseFloat(assignments.get('r'))
+          const P = I * I * R
+          const answer = `P = ${P} W`
+          const steps = [
+            `Principle: With current and resistance known (series circuit), use P = I²R.`,
+            `Use the power formula: $P = I^2 R$.`,
+            `Substitute: $P = ${I}^2 \\times ${R}$.`,
+            `The power is $${answer}$.`,
+          ]
+          if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+          return { skill: mode, answer, steps }
+        }
+        if (hasV && hasR) {
+          const V = parseFloat(assignments.get('v'))
+          const R = parseFloat(assignments.get('r'))
+          const P = (V * V) / R
+          const answer = `P = ${formatNumber(P)} W`
+          const steps = [
+            `Principle: With voltage and resistance known (parallel/mains), use P = V²/R.`,
+            `Use the power formula: $P = V^2 / R$.`,
+            `Substitute: $P = ${V}^2 / ${R}$.`,
+            `The power is $${answer}$.`,
+          ]
+          if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+          return { skill: mode, answer, steps }
+        }
       }
+      throw new Error(`Cannot find "${find}" with the given values. Provide V and I, I and R, or V and R.`)
     }
-    const match2 = expression.match(/I\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*R\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match2) {
-      const I = parseFloat(match2[1])
-      const R = parseFloat(match2[2])
-      const P = I * I * R
-      const answer = `P = ${P} W`
-      return {
-        skill: mode,
-        answer,
-        steps: [
-          `Use the power formula: $P = I^2 R$.`,
-          `Substitute: $P = ${I}^2 \\times ${R}$.`,
-          `The power is $${answer}$.`,
-        ],
+
+    const pair = extractFirstValidPair('Power', assignments)
+    if (pair) {
+      let subStep = ''
+      let principle = ''
+      if (pair.formula === 'P = V × I') {
+        subStep = `Substitute: $P = ${pair.val1} \\times ${pair.val2}$.`
+        principle = `Principle: With voltage and current known, power is the product P = V × I.`
+      } else if (pair.formula === 'P = I²R') {
+        subStep = `Substitute: $P = ${pair.val1}^2 \\times ${pair.val2}$.`
+        principle = `Principle: With current and resistance known, power dissipated is P = I²R.`
+      } else {
+        subStep = `Substitute: $P = ${pair.val1}^2 / ${pair.val2}$.`
+        principle = `Principle: With voltage and resistance known, power is P = V²/R.`
       }
-    }
-    const match3 = expression.match(/V\s*=\s*([+-]?\d+(?:\.\d+)?)\s*,\s*R\s*=\s*([+-]?\d+(?:\.\d+)?)/i)
-    if (match3) {
-      const V = parseFloat(match3[1])
-      const R = parseFloat(match3[2])
-      const P = (V * V) / R
-      const answer = `P = ${formatNumber(P)} W`
-      return {
-        skill: mode,
-        answer,
-        steps: [
-          `Use the power formula: $P = V^2 / R$.`,
-          `Substitute: $P = ${V}^2 / ${R}$.`,
-          `The power is $${answer}$.`,
-        ],
-      }
+      const steps = [
+        principle,
+        `Use the power formula: $${pair.formula}$.`,
+        subStep,
+        `The power is $${pair.answer}$.`,
+      ]
+      if (overdeterminedWarning) steps.unshift(overdeterminedWarning)
+      return { skill: mode, answer: pair.answer, steps }
     }
     throw new Error('Try a format like "V = 12, I = 2" or "I = 2, R = 6" or "V = 12, R = 6"')
   }
 
   if (mode === 'Series/Parallel') {
-    const topology = /\bseries\b/i.test(expression) ? 'series' : /\bparallel\b/i.test(expression) ? 'parallel' : null
-    const { values, resolved, raw } = resolveAssignments(expression)
+    // Extract net expression from raw input BEFORE resolveAssignments tries to evaluate it
+    const netMatch = expression.match(/(?:net|network)\s*=\s*[^,]+/i)
+    const netRawEarly = netMatch ? netMatch[0].replace(/(?:net|network)\s*=\s*/i, '').trim() : null
+    let parsedNet = null
+    if (netRawEarly) {
+      validateNetExpression(netRawEarly)
+      parsedNet = parseNet(netRawEarly)
+    }
+
+    // Strip the net segment and merge inline values (R1=10, R1=2*R0) into the
+    // expression string so resolveAssignments parses them as regular assignments
+    let augmentedExpression = netMatch ? expression.replace(netMatch[0], '') : expression
+    if (parsedNet) {
+      for (const [key, value] of Object.entries(parsedNet.inlineValues)) {
+        if (!new RegExp(`\\b${key}\\s*=`).test(augmentedExpression)) {
+          augmentedExpression += `, ${key} = ${value}`
+        }
+      }
+    }
+
+    const topology = /\bseries\b/i.test(augmentedExpression) ? 'series' : /\bparallel\b/i.test(augmentedExpression) ? 'parallel' : null
+    const { values, resolved, raw } = resolveAssignments(augmentedExpression)
     const quant = {}
     for (const [name, expr] of Object.entries(raw)) {
       const q = quantityOf(expr, values)
@@ -955,7 +1240,7 @@ export function solveMathInput(mode, input) {
     const resistorKeys = Object.keys(quant)
       .filter((key) => /^R\d+$/i.test(key) && !usedSyms.has(key))
       .sort((a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10))
-    const netRaw = raw.net ?? raw.network ?? raw.Net ?? null
+    const netRaw = raw.net ?? raw.network ?? raw.Net ?? netRawEarly ?? null
     const symbolic = Boolean(netRaw) || resistorKeys.some((key) => quant[key].sym !== null)
     const supplyV = quant.V ?? quant.emf ?? quant.E ?? quant.VAB ?? null
     const supplyI = quant.I ?? null
@@ -1013,8 +1298,11 @@ export function solveMathInput(mode, input) {
     const baseSym = baseSyms[0] || null
     const unitR = baseSym || 'Ω'
     let tree
-    if (netRaw) {
-      tree = parseNet(netRaw)
+    // Use the early-parsed tree if available (inline values already merged into raw/quant)
+    if (parsedNet) {
+      tree = parsedNet.tree
+    } else if (netRaw) {
+      tree = parseNet(netRaw).tree
     } else {
       tree = { op: kind === 'series' ? '+' : '||', children: resistorKeys.map((ref) => ({ ref })) }
     }
@@ -1026,7 +1314,7 @@ export function solveMathInput(mode, input) {
       ? `Network: ${describeNet(tree)}. Equivalent: $R_{\\text{eq}} = ${formatNumber(Req)}\\,${baseSym || '\\Omega'}$.`
       : `${kind === 'series' ? 'Series' : 'Parallel'} network: $R_{\\text{eq}} = ${formatNumber(Req)}\\,${baseSym || '\\Omega'}$.`)
 
-    const findMatch = expression.match(/\bfind\s*[:=]?\s*([A-Za-z][\w]*)/i) || expression.match(/,\s*([A-Za-z][\w]*)\s*=\s*\?\s*$/)
+    const findMatch = expression.match(/\bfind\s*[:=]?\s*([A-Za-z][\w]*)/i) || expression.match(/,\s*([A-Za-z][\w]*)\s*=\s*\\?\s*$/)
     const find = findMatch ? findMatch[1] : null
     const powerRef = leafRefs.map((ref) => ({ pk: `P${ref.slice(1)}`, ref })).find((entry) => quant[entry.pk])
 
@@ -1093,12 +1381,54 @@ export function solveMathInput(mode, input) {
   }
 
   if (mode === 'Drift Velocity') {
+    const find = parseFindTarget(expression)
     const match = expression.match(/n\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*A\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*I\s*=\s*([\d.]+(?:e[+-]?\d+)?)/i)
     if (match) {
       const n = parseFloat(match[1])
       const A = parseFloat(match[2])
       const I = parseFloat(match[3])
       const e = 1.6e-19
+
+      if (find) {
+        if (find === 'v_d' || find === 'vd') {
+          const v_d = I / (n * A * e)
+          const answer = `v_d = ${formatNumber(v_d)} m/s`
+          const steps = [
+            `Use the formula: $v_d = \\frac{I}{n A e}$.`,
+            `Substitute: $v_d = \\frac{${I}}{${n} \\times ${A} \\times 1.6 \\times 10^{-19}}$.`,
+            `The drift velocity is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'n') {
+          const v_d = I / (n * A * e)
+          const answer = `n = ${formatNumber(n)} m⁻³`
+          const steps = [
+            `Given drift velocity formula: $v_d = \\frac{I}{n A e}$.`,
+            `Carrier density n is directly given as ${n.toExponential(1)} m⁻³.`,
+            `The carrier density is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'a') {
+          const answer = `A = ${formatNumber(A)} m²`
+          const steps = [
+            `Cross-sectional area A is directly given as ${A.toExponential(1)} m².`,
+            `The area is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'i') {
+          const answer = `I = ${formatNumber(I)} A`
+          const steps = [
+            `Current I is directly given as ${I} A.`,
+            `The current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for Drift Velocity. Try find v_d, n, A, or I.`)
+      }
+
       const v_d = I / (n * A * e)
       const answer = `v_d = ${formatNumber(v_d)} m/s`
       return {
@@ -1111,15 +1441,94 @@ export function solveMathInput(mode, input) {
         ],
       }
     }
-    throw new Error('Try a format like "n = 8.5e28, A = 1e-6, I = 5"')
+    throw new Error('Try a format like "n = 8.5e28, A = 1e-6, I = 5" or "n = 8.5e28, A = 1e-6, I = 5, find v_d"')
   }
 
   if (mode === 'Carrier Concentration') {
+    const find = parseFindTarget(expression)
     const match = expression.match(/N[da]\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*n[ia]\s*=\s*([\d.]+(?:e[+-]?\d+)?)/i)
     if (match) {
       const Nd = parseFloat(match[1])
       const ni = parseFloat(match[2])
       const isNtype = expression.toLowerCase().includes('n_d') || expression.toLowerCase().includes('nd')
+
+      if (find) {
+        if (isNtype) {
+          const n = Nd
+          const p = (ni * ni) / Nd
+          if (find === 'n') {
+            const answer = `n = ${n.toExponential(1)} cm⁻³`
+            const steps = [
+              `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
+              `The electron concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'p') {
+            const answer = `p = ${p.toExponential(1)} cm⁻³`
+            const steps = [
+              `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
+              `Mass action law: $p = n_i^2 / n = ${ni.toExponential(1)}^2 / ${Nd.toExponential(1)}$.`,
+              `Hole concentration: $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'ni' || find === 'n_i') {
+            const answer = `n_i = ${ni.toExponential(1)} cm⁻³`
+            const steps = [
+              `Intrinsic carrier concentration n_i is given as ${ni.toExponential(1)} cm⁻³.`,
+              `The intrinsic concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'nd' || find === 'n_d') {
+            const answer = `N_d = ${Nd.toExponential(1)} cm⁻³`
+            const steps = [
+              `Donor concentration N_d is given as ${Nd.toExponential(1)} cm⁻³.`,
+              `The donor concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+        } else {
+          const p = Nd
+          const n = (ni * ni) / Nd
+          if (find === 'p') {
+            const answer = `p = ${p.toExponential(1)} cm⁻³`
+            const steps = [
+              `For p-type: $p \\approx N_a = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
+              `The hole concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'n') {
+            const answer = `n = ${n.toExponential(1)} cm⁻³`
+            const steps = [
+              `For p-type: $p \\approx N_a = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
+              `Mass action law: $n = n_i^2 / p = ${ni.toExponential(1)}^2 / ${Nd.toExponential(1)}$.`,
+              `Electron concentration: $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'ni' || find === 'n_i') {
+            const answer = `n_i = ${ni.toExponential(1)} cm⁻³`
+            const steps = [
+              `Intrinsic carrier concentration n_i is given as ${ni.toExponential(1)} cm⁻³.`,
+              `The intrinsic concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+          if (find === 'na' || find === 'n_a') {
+            const answer = `N_a = ${Nd.toExponential(1)} cm⁻³`
+            const steps = [
+              `Acceptor concentration N_a is given as ${Nd.toExponential(1)} cm⁻³.`,
+              `The acceptor concentration is $${answer}$.`,
+            ]
+            return { skill: mode, answer, steps }
+          }
+        }
+        throw new Error(`Cannot find "${find}" for Carrier Concentration. Try find n, p, ni, nd, or na.`)
+      }
+
       if (isNtype) {
         const n = Nd
         const p = (ni * ni) / Nd
@@ -1128,9 +1537,9 @@ export function solveMathInput(mode, input) {
           skill: mode,
           answer,
           steps: [
-            `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+            `For n-type: $n \\approx N_d = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
             `Mass action law: $p = n_i^2 / n = ${ni.toExponential(1)}^2 / ${Nd.toExponential(1)}$.`,
-            `Hole concentration: $p = ${p.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+            `Hole concentration: $p = ${p.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
           ],
         }
       } else {
@@ -1141,9 +1550,9 @@ export function solveMathInput(mode, input) {
           skill: mode,
           answer,
           steps: [
-            `For p-type: $p \\approx N_a = ${Nd.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+            `For p-type: $p \\approx N_a = ${Nd.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
             `Mass action law: $n = n_i^2 / p = ${ni.toExponential(1)}^2 / ${Nd.toExponential(1)}$.`,
-            `Electron concentration: $n = ${n.toExponential(1)}\,\mathrm{cm}^{-3}$.`,
+            `Electron concentration: $n = ${n.toExponential(1)}\\,\\mathrm{cm}^{-3}$.`,
           ],
         }
       }
@@ -1152,6 +1561,7 @@ export function solveMathInput(mode, input) {
   }
 
   if (mode === 'Diode Equation') {
+    const find = parseFindTarget(expression)
     const match = expression.match(/I[₀0]\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*V\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*(?:,\s*n\s*=\s*([\d.]+(?:e[+-]?\d+)?))?/i)
     if (match) {
       const I0 = parseFloat(match[1])
@@ -1160,27 +1570,97 @@ export function solveMathInput(mode, input) {
       const kTq = 0.0259
       const exponent = V / (n * kTq)
       const I = I0 * (Math.exp(exponent) - 1)
+
+      if (find) {
+        if (find === 'i') {
+          const answer = `I = ${I.toExponential(2)} A`
+          const steps = [
+            `Use Shockley equation: $I = I_0 [e^{qV/nkT} - 1]$.`,
+            `At 300 K, $kT/q \\approx 0.0259\\,\\mathrm{V}$.`,
+            `Exponent: $qV/nkT = ${V} / (${n} \\times 0.0259) \\approx ${exponent.toFixed(1)}$.`,
+            `Current: $I = ${I0.toExponential(1)} (e^{${exponent.toFixed(1)}} - 1) \\approx ${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'v') {
+          const answer = `V = ${V} V`
+          const steps = [
+            `Forward voltage V is given as ${V} V.`,
+            `The voltage is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'i0' || find === 'i_0') {
+          const answer = `I_0 = ${I0.toExponential(1)} A`
+          const steps = [
+            `Saturation current I_0 is given as ${I0.toExponential(1)} A.`,
+            `The saturation current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'n') {
+          const answer = `n = ${n}`
+          const steps = [
+            `Ideality factor n is given as ${n}.`,
+            `The ideality factor is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for Diode Equation. Try find I, V, I0, or n.`)
+      }
+
       const answer = `I = ${I.toExponential(2)} A`
       return {
         skill: mode,
         answer,
         steps: [
           `Use Shockley equation: $I = I_0 [e^{qV/nkT} - 1]$.`,
-          `At 300 K, $kT/q \\approx 0.0259\,\mathrm{V}$.`,
+          `At 300 K, $kT/q \\approx 0.0259\\,\\mathrm{V}$.`,
           `Exponent: $qV/nkT = ${V} / (${n} \\times 0.0259) \\approx ${exponent.toFixed(1)}$.`,
           `Current: $I = ${I0.toExponential(1)} (e^{${exponent.toFixed(1)}} - 1) \\approx ${answer}$.`,
         ],
       }
     }
-    throw new Error('Try a format like "I0 = 1e-12, V = 0.7, n = 1"')
+    throw new Error('Try a format like "I0 = 1e-12, V = 0.7, n = 1" or "I0 = 1e-12, V = 0.7, find I"')
   }
 
   if (mode === 'BJT Gains') {
+    const find = parseFindTarget(expression)
     const match = expression.match(/(?:β|beta)\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*I[Bb]\s*=\s*([\d.]+(?:e[+-]?\d+)?)/i)
     if (match) {
       const beta = parseFloat(match[1])
       const IB = parseFloat(match[2])
       const IC = beta * IB
+
+      if (find) {
+        if (find === 'ic' || find === 'i_c') {
+          const answer = `I_C = ${IC} μA`
+          const steps = [
+            `Use the current gain formula: $I_C = \\beta I_B$.`,
+            `Substitute: $I_C = ${beta} \\times ${IB}$.`,
+            `The collector current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'ib' || find === 'i_b') {
+          const answer = `I_B = ${IB} μA`
+          const steps = [
+            `Base current I_B is given as ${IB} μA.`,
+            `The base current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'beta' || find === 'β') {
+          const answer = `β = ${beta}`
+          const steps = [
+            `Current gain β is given as ${beta}.`,
+            `The current gain is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for BJT Gains. Try find IC, IB, or beta.`)
+      }
+
       const answer = `I_C = ${IC} μA`
       return {
         skill: mode,
@@ -1197,6 +1677,36 @@ export function solveMathInput(mode, input) {
       const IC = parseFloat(match2[1])
       const IB = parseFloat(match2[2])
       const beta = IC / IB
+
+      if (find) {
+        if (find === 'beta' || find === 'β') {
+          const answer = `β = ${formatNumber(beta)}`
+          const steps = [
+            'Use the definition: $\\beta = I_C / I_B$.',
+            `Substitute: $\\beta = ${IC} / ${IB}$.`,
+            `The current gain is $\\beta = ${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'ic' || find === 'i_c') {
+          const answer = `I_C = ${IC} μA`
+          const steps = [
+            `Collector current I_C is given as ${IC} μA.`,
+            `The collector current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'ib' || find === 'i_b') {
+          const answer = `I_B = ${IB} μA`
+          const steps = [
+            `Base current I_B is given as ${IB} μA.`,
+            `The base current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for BJT Gains. Try find beta, IC, or IB.`)
+      }
+
       const answer = `β = ${formatNumber(beta)}`
       return {
         skill: mode,
@@ -1212,6 +1722,28 @@ export function solveMathInput(mode, input) {
     if (match3) {
       const alpha = parseFloat(match3[1])
       const beta = alpha / (1 - alpha)
+
+      if (find) {
+        if (find === 'beta' || find === 'β') {
+          const answer = `β = ${formatNumber(beta)}`
+          const steps = [
+            'Use the relation: $\\beta = \\alpha / (1 - \\alpha)$.',
+            `Substitute: $\\beta = ${alpha} / (1 - ${alpha})$.`,
+            `Calculate: $\\beta = ${alpha} / ${(1 - alpha).toFixed(4)} = ${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'alpha' || find === 'α') {
+          const answer = `α = ${alpha}`
+          const steps = [
+            `Common-base current gain α is given as ${alpha}.`,
+            `The common-base gain is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for BJT Gains. Try find beta or alpha.`)
+      }
+
       const answer = `β = ${formatNumber(beta)}`
       return {
         skill: mode,
@@ -1227,12 +1759,51 @@ export function solveMathInput(mode, input) {
   }
 
   if (mode === 'JFET/MOSFET') {
+    const find = parseFindTarget(expression)
     const match = expression.match(/I[Dd]SS\s*=\s*([\d.]+(?:e[+-]?\d+)?)\s*,\s*V[Pp]\s*=\s*([+-]?[\d.]+(?:e[+-]?\d+)?)\s*,\s*V[Gg][Ss]\s*=\s*([+-]?[\d.]+(?:e[+-]?\d+)?)/i)
     if (match) {
       const IDSS = parseFloat(match[1])
       const VP = parseFloat(match[2])
       const VGS = parseFloat(match[3])
       const ID = IDSS * Math.pow(1 - VGS / VP, 2)
+
+      if (find) {
+        if (find === 'id' || find === 'i_d') {
+          const answer = `I_D = ${formatNumber(ID)} mA`
+          const steps = [
+            `Use JFET equation: $I_D = I_{DSS} (1 - V_{GS}/V_P)^2$.`,
+            `Substitute: $I_D = ${IDSS} (1 - ${VGS}/${VP})^2$.`,
+            `Calculate: $I_D = ${IDSS} \\times ${(1 - VGS/VP).toFixed(3)}^2 = ${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'idss' || find === 'i_dss') {
+          const answer = `I_DSS = ${IDSS} mA`
+          const steps = [
+            `Saturation current I_DSS is given as ${IDSS} mA.`,
+            `The saturation current is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'vp' || find === 'v_p') {
+          const answer = `V_P = ${VP} V`
+          const steps = [
+            `Pinch-off voltage V_P is given as ${VP} V.`,
+            `The pinch-off voltage is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'vgs' || find === 'v_gs') {
+          const answer = `V_GS = ${VGS} V`
+          const steps = [
+            `Gate-source voltage V_GS is given as ${VGS} V.`,
+            `The gate-source voltage is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for JFET. Try find ID, IDSS, VP, or VGS.`)
+      }
+
       const answer = `I_D = ${formatNumber(ID)} mA`
       return {
         skill: mode,
@@ -1250,6 +1821,44 @@ export function solveMathInput(mode, input) {
       const Vth = parseFloat(match2[2])
       const VGS = parseFloat(match2[3])
       const ID = k * Math.pow(VGS - Vth, 2)
+
+      if (find) {
+        if (find === 'id' || find === 'i_d') {
+          const answer = `I_D = ${formatNumber(ID)} mA`
+          const steps = [
+            `Use MOSFET square law: $I_D = k (V_{GS} - V_{th})^2$.`,
+            `Substitute: $I_D = ${k} (${VGS} - ${Vth})^2$.`,
+            `Calculate: $I_D = ${k} \\times ${VGS - Vth}^2 = ${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'k') {
+          const answer = `k = ${k} mA/V²`
+          const steps = [
+            `Transconductance parameter k is given as ${k} mA/V².`,
+            `The transconductance parameter is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'vth' || find === 'v_th' || find === 'v_t') {
+          const answer = `V_th = ${Vth} V`
+          const steps = [
+            `Threshold voltage V_th is given as ${Vth} V.`,
+            `The threshold voltage is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        if (find === 'vgs' || find === 'v_gs') {
+          const answer = `V_GS = ${VGS} V`
+          const steps = [
+            `Gate-source voltage V_GS is given as ${VGS} V.`,
+            `The gate-source voltage is $${answer}$.`,
+          ]
+          return { skill: mode, answer, steps }
+        }
+        throw new Error(`Cannot find "${find}" for MOSFET. Try find ID, k, Vth, or VGS.`)
+      }
+
       const answer = `I_D = ${formatNumber(ID)} mA`
       return {
         skill: mode,
@@ -1267,8 +1876,12 @@ export function solveMathInput(mode, input) {
   throw new Error('Choose a physics topic to get started.')
 }
 
-function formatNumber(value) {
-  if (value !== 0 && Math.abs(value) < 0.001) return value.toExponential(2)
-  const rounded = Math.round(value * 10000) / 10000
-  return Number.isInteger(rounded) ? String(rounded) : String(rounded)
+let defaultPrecision = 4
+
+function formatNumber(value, decimals = defaultPrecision) {
+  const dp = Math.min(10, Math.max(0, decimals | 0))
+  if (value !== 0 && Math.abs(value) < 0.001) return value.toExponential(Math.max(1, dp - 2))
+  const factor = 10 ** dp
+  const rounded = Math.round(value * factor) / factor
+  return String(rounded)
 }
