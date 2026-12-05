@@ -384,11 +384,11 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .cb-value{fill:#76B900}
 .cb-expression span{color:#777}
 .cb-expression code{background:#141414;border-color:#333;color:#DDD}
-.cb-palette-item{background:#141414;border-color:#333;color:#CCC}
-.cb-palette-item:hover{border-color:#76B900;color:#DDD}
-.cb-palette-item.series .cb-palette-swatch{color:#C8A03C}
-.cb-palette-item.parallel .cb-palette-swatch{color:#6FA8C8}
-.cb-palette-swatch{color:#76B900}
+.cb-root-label{color:#777}
+.cb-root-kind button{background:#1E1E1E;border-color:#3A3A3A;color:#999}
+.cb-root-kind button:hover{border-color:#76B900;color:#DDD}
+.cb-root-kind button.active{background:rgba(118,185,0,.15);border-color:#76B900;color:#BFE86A}
+.cb-root-kind .cb-reset:hover{border-color:#C74B16;color:#C74B16}
 .cb-group{background:#141414}
 .cb-group.series{border-color:#5C4E28}
 .cb-group.parallel{border-color:#33505F}
@@ -400,7 +400,6 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .cb-leaf input{background:#1E1E1E;border-color:#3A3A3A;color:#DDD}
 .cb-remove{background:#1E1E1E;border-color:#3A3A3A;color:#999}
 .cb-remove:hover{border-color:#C74B16;color:#C74B16}
-.cb-drop-target{outline:2px dashed #76B900;outline-offset:2px}
 .cb-empty,.cb-note{color:#777}
 .cb-supply label{color:#777}
 .cb-supply select,.cb-supply input{background:#1E1E1E;border-color:#3A3A3A;color:#DDD}

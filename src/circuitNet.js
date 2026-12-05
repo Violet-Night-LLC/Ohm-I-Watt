@@ -35,6 +35,7 @@ export function netExpression(node, labels = labelMap(node)) {
   if (node.kind === 'resistor') return labels.get(node.id) || 'R?'
   const joiner = node.kind === 'series' ? ' + ' : ' || '
   const inner = node.children.map((child) => netExpression(child, labels)).filter(Boolean).join(joiner)
+  if (node.children.length === 1) return inner // a lone child needs no parens
   return inner ? `(${inner})` : ''
 }
 

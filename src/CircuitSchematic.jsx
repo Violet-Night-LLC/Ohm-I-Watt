@@ -72,24 +72,30 @@ function renderNode(node, x, yMid, labels, values, out) {
     cursor += size.h + GAP
   })
   if (mids.length) {
+    // Note: keys must be unique — out.push(a,b,c,d) evaluates out.length before
+    // pushing, so capture it once and offset each key explicitly.
+    const base = out.length
     out.push(
-      <line key={`n${out.length}`} x1={leftRail} y1={mids[0]} x2={leftRail} y2={mids[mids.length - 1]} className="cb-wire" />,
-      <line key={`n${out.length}`} x1={rightRail} y1={mids[0]} x2={rightRail} y2={mids[mids.length - 1]} className="cb-wire" />,
-      <line key={`n${out.length}`} x1={x} y1={yMid} x2={leftRail} y2={yMid} className="cb-wire" />,
-      <line key={`n${out.length}`} x1={rightRail} y1={yMid} x2={x + w} y2={yMid} className="cb-wire" />,
+      <line key={`n${base}`} x1={leftRail} y1={mids[0]} x2={leftRail} y2={mids[mids.length - 1]} className="cb-wire" />,
+      <line key={`n${base + 1}`} x1={rightRail} y1={mids[0]} x2={rightRail} y2={mids[mids.length - 1]} className="cb-wire" />,
+      <line key={`n${base + 2}`} x1={x} y1={yMid} x2={leftRail} y2={yMid} className="cb-wire" />,
+      <line key={`n${base + 3}`} x1={rightRail} y1={yMid} x2={x + w} y2={yMid} className="cb-wire" />,
     )
   }
 }
 
+
 export default function CircuitSchematic({ tree, values = {}, className = '' }) {
   const schematic = useMemo(() => {
     const labels = new Map()
-    collectLeaves(tree).forEach((leaf, index) => labels.set(leaf, `R${index + 1}`))
-    const size = measureNet(tree)
+    const leaves = collectLeaves(tree)
+    leaves.forEach((leaf, index) => labels.set(leaf, `R${index + 1}`))
+    const empty = leaves.length === 0
+    const size = empty ? { w: 170, h: 24 } : measureNet(tree)
     const yMid = PAD + size.h / 2
     const out = []
-    renderNode(tree, PAD + 26, yMid, labels, values, out)
-    return { out, w: size.w + 2 * PAD + 52, h: size.h + 2 * PAD + 14, yMid, endX: PAD + 26 + size.w }
+    if (!empty) renderNode(tree, PAD + 26, yMid, labels, values, out)
+    return { out, w: size.w + 2 * PAD + 52, h: size.h + 2 * PAD + 14, yMid, endX: PAD + 26 + size.w, empty }
   }, [tree, values])
 
   return (
@@ -98,6 +104,12 @@ export default function CircuitSchematic({ tree, values = {}, className = '' }) 
       <text x={PAD + 8} y={schematic.yMid - 9} className="cb-label" textAnchor="middle">A</text>
       <line x1={PAD + 8} y1={schematic.yMid} x2={PAD + 26} y2={schematic.yMid} className="cb-wire" />
       {schematic.out}
+      {schematic.empty && (
+        <>
+          <line x1={PAD + 26} y1={schematic.yMid} x2={schematic.endX} y2={schematic.yMid} className="cb-wire cb-wire-empty" />
+          <text x={(PAD + 26 + schematic.endX) / 2} y={schematic.yMid - 10} className="cb-label" textAnchor="middle">empty circuit</text>
+        </>
+      )}
       <line x1={schematic.endX} y1={schematic.yMid} x2={schematic.endX + 18} y2={schematic.yMid} className="cb-wire" />
       <circle cx={schematic.endX + 18} cy={schematic.yMid} r="3.5" className="cb-terminal" />
       <text x={schematic.endX + 18} y={schematic.yMid - 9} className="cb-label" textAnchor="middle">B</text>
