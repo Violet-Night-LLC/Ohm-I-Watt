@@ -1,0 +1,17 @@
+{
+  "name": "Ohm I Watt!",
+  "short_name": "Ohm I Watt!",
+  "description": "An offline-first physics learning workspace for circuits and semiconductors.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/ohmiwatt-icon.png",
+      "sizes": "570x570",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

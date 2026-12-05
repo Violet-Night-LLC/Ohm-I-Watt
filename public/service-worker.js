@@ -1,5 +1,12 @@
-const CACHE_NAME = 'ohmiwatt-shell-v1'
-const APP_SHELL = ['/', '/index.html']
+const CACHE_NAME = 'ohmiwatt-shell-v2'
+const APP_SHELL = [
+  '/',
+  '/index.html',
+  '/ohmiwatt-icon.png',
+  '/ohmiwatt-wordmark.png',
+  '/favicon.ico',
+  '/site.webmanifest',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))

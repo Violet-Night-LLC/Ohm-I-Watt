@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/ohmiwatt-logo.svg" alt="Ohm I Watt! logo" width="520" />
+  <img src="./public/ohmiwatt-wordmark.png" alt="Ohm I Watt! logo" width="480" />
 </p>
 
 <h1 align="center">Physics you can make sense of.</h1>
@@ -160,7 +160,9 @@ src/
 server/
   index.js                Local Tutor, Agent, and Ollama API
 public/
-  ohmiwatt-logo.svg     README brand mark
+  ohmiwatt-wordmark.png Horizontal Ohm I Watt! wordmark
+  ohmiwatt-icon.png     Square app mark and touch icon
+  favicon.ico           Browser favicon
   service-worker.js       Offline app-shell caching
 test/                     Unit and API tests
 ```
