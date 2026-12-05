@@ -389,6 +389,8 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .cb-root-kind button:hover{border-color:#76B900;color:#DDD}
 .cb-root-kind button.active{background:rgba(118,185,0,.15);border-color:#76B900;color:#BFE86A}
 .cb-root-kind .cb-reset:hover{border-color:#C74B16;color:#C74B16}
+.cb-import input{background:#1E1E1E;border-color:#3A3A3A;color:#DDD}
+.cb-import-note{color:#999}
 .cb-group{background:#141414}
 .cb-group.series{border-color:#5C4E28}
 .cb-group.parallel{border-color:#33505F}

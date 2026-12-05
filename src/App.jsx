@@ -1157,7 +1157,26 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
             <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>
-            {builderOpen && <CircuitBuilder onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }} />}
+            {builderOpen && <CircuitBuilder
+              onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }}
+              onExtractImage={async (file) => {
+                const dataUrl = await readImageFile(file)
+                const status = await checkOllama()
+                if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
+                const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
+                const chosen = status.models.find((item) => item.name === saved && item.vision)?.name
+                  || status.models.find((item) => item.vision)?.name
+                  || ''
+                if (!chosen) throw new Error('No vision-capable model is installed — pull one like qwen3-vl or llava to read diagram images.')
+                const result = await extractSolverInput({
+                  model: chosen,
+                  problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
+                  mode: 'Series/Parallel',
+                  image: dataUrl.split(',')[1],
+                })
+                return result.extraction
+              }}
+            />}
             {extractNote && <p className="solver-analysis-note" role="status">{extractNote}</p>}
             {analysis && (analysis.best ? (
               <div className="solver-analysis" aria-live="polite">

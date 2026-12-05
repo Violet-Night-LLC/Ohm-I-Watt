@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import CircuitSchematic from './CircuitSchematic.jsx'
-import { collectLeaves, leafLabels, netGroup, netInput, resistorLeaf, solverLine } from './circuitNet.js'
+import { collectLeaves, leafLabels, netGroup, netInput, resistorLeaf, solverLine, solverLineToTree } from './circuitNet.js'
 
 function updateTree(node, id, fn) {
   if (node.id === id) return fn(node)
@@ -50,7 +50,7 @@ function GroupEditor({ node, labels, valuesById, setValue, apply, depth = 0 }) {
   )
 }
 
-export default function CircuitBuilder({ onApply }) {
+export default function CircuitBuilder({ onApply, onExtractImage }) {
   const [tree, setTree] = useState(() => netGroup('series', []))
   const [valuesById, setValuesById] = useState({})
   const [supplyKind, setSupplyKind] = useState('none')
@@ -58,6 +58,11 @@ export default function CircuitBuilder({ onApply }) {
   const [supplyElement, setSupplyElement] = useState('R1')
   const [findKind, setFindKind] = useState('none')
   const [findElement, setFindElement] = useState('R1')
+  const [lineDraft, setLineDraft] = useState('')
+  const [extras, setExtras] = useState([])
+  const [importing, setImporting] = useState(false)
+  const [importNote, setImportNote] = useState('')
+  const imageRef = useRef(null)
 
   const apply = (fn) => setTree((current) => fn(current))
   const setValue = (id, value) => setValuesById((current) => ({ ...current, [id]: value }))
@@ -84,11 +89,54 @@ export default function CircuitBuilder({ onApply }) {
   const safeSupplyElement = labelList.includes(supplyElement) ? supplyElement : labelList[0]
   const safeFindElement = labelList.includes(findElement) ? findElement : labelList[0]
 
-  const line = solverLine(tree, {
+  const baseLine = solverLine(tree, {
     values,
     supply: supplyKind === 'none' || !supplyValue.trim() ? null : { kind: supplyKind, element: safeSupplyElement, value: supplyValue },
     find: findKind === 'none' ? null : { symbol: findKind, element: safeFindElement },
   })
+  const line = baseLine ? [baseLine, ...extras].join(', ') : ''
+
+  function applyParsedLine(text) {
+    const parsed = solverLineToTree(text)
+    setTree(parsed.tree)
+    setValuesById(parsed.valuesById)
+    setExtras(parsed.extras)
+    setSupplyKind(parsed.supply?.kind || 'none')
+    setSupplyValue(parsed.supply?.value || '')
+    if (parsed.supply?.element) setSupplyElement(parsed.supply.element)
+    setFindKind(parsed.find?.symbol || 'none')
+    if (parsed.find?.element) setFindElement(parsed.find.element)
+  }
+
+  function importLine() {
+    try {
+      applyParsedLine(lineDraft)
+      setImportNote('Line loaded into the builder — check the diagram below.')
+    } catch (importError) {
+      setImportNote(importError.message)
+    }
+  }
+
+  async function importImage(fileList) {
+    const file = [...(fileList || [])].find((item) => item.type.startsWith('image/'))
+    if (!file || !onExtractImage) return
+    setImporting(true)
+    setImportNote('')
+    try {
+      const text = await onExtractImage(file)
+      try {
+        applyParsedLine(text)
+        setImportNote(`Diagram read into the builder: "${text}" — check the topology before solving.`)
+      } catch {
+        setLineDraft(text)
+        setImportNote(`The model returned "${text}" — edit the line above if needed, then press Load line.`)
+      }
+    } catch (importError) {
+      setImportNote(importError.message)
+    } finally {
+      setImporting(false)
+    }
+  }
 
   return (
     <section className="circuit-builder">
@@ -97,6 +145,13 @@ export default function CircuitBuilder({ onApply }) {
         <h3>Piece the diagram together instead</h3>
         <p>Pick the outer loop type, then add resistors or nested sections with the buttons on each part. The solver line writes itself — no model guesses your topology.</p>
       </div>
+      <div className="cb-import">
+        <input ref={imageRef} type="file" accept="image/*" hidden onChange={(event) => { importImage(event.target.files); event.target.value = '' }} />
+        <button className="button button-subtle" type="button" onClick={() => imageRef.current?.click()} disabled={importing || !onExtractImage}>{importing ? 'Reading diagram…' : 'Import from picture'}</button>
+        <input value={lineDraft} onChange={(event) => setLineDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') importLine() }} placeholder="…or paste a solver line: net = R1 || (R2 + R3), V = 12" aria-label="Solver line to import" />
+        <button className="button button-subtle" type="button" onClick={importLine} disabled={!lineDraft.trim()}>Load line</button>
+      </div>
+      {importNote && <p className="cb-import-note" aria-live="polite">{importNote}</p>}
       <CircuitSchematic tree={tree} values={values} loop emf={supplyKind === 'V' && supplyValue.trim() ? supplyValue.trim() : ''} />
       <p className="cb-expression"><span>Topology</span><code>net = {netInput(tree) || '…'}</code></p>
       <div className="cb-root-kind" role="group" aria-label="Outer loop type">

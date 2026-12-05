@@ -222,22 +222,88 @@ export function createApp() {
         body: JSON.stringify({
           model,
           messages: [
-            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).${image ? ' An attached circuit diagram defines the topology — read which elements are in series and which are in parallel and write the net = expression.' : ''}\nFollow this example exactly:\n${spec.example}` },
+            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).${image ? ' An attached circuit diagram defines the topology — read which elements are in series and which are in parallel and write the net = expression FIRST, before any values.' : ''}\nFollow this example exactly:\n${spec.example}` },
             { role: 'user', content: problem.trim(), ...(image ? { images: [image] } : {}) },
           ],
           stream: false,
-          options: { temperature: 0.15, num_predict: 80 },
+          // Thinking-capable vision models spend tokens reasoning in a separate
+          // field before writing content — give them headroom, and fall back to
+          // parsing the reasoning if the answer was cut off.
+          options: { temperature: 0.15, num_predict: image ? 900 : 120 },
         }),
-      }, 90000)
+      }, image ? 150000 : 90000)
       if (!ollamaResponse.ok) return response.status(502).json({ error: `Ollama could not complete the extraction (HTTP ${ollamaResponse.status}) — check the model name.` })
       const result = await ollamaResponse.json()
-      const raw = String(result.message?.content || '')
+      const raw = String(result.message?.content || '').trim() || String(result.message?.thinking || '')
       const cleaned = raw.replace(/```[a-z]*/gi, '\n').replace(/[`*_]/g, '')
+      const tidyPart = (part) => {
+        const eq = part.indexOf('=')
+        if (eq < 0) return part
+        let key = part.slice(0, eq).trim()
+        if (/^[eε]$/.test(key)) key = 'V' // normalize emf spellings to the solver's supply key
+        const value = part.slice(eq + 1)
+          .replace(/\.\s+[A-Z].*$/, '') // sentence boundary glued to the value
+          .replace(/\s+(ohms?|volts?|v|amps?|amperes?)\b.*$/i, '') // spelled-out unit + trailing prose
+          .trim()
+        return `${key} = ${value}`
+      }
+      const VALUE_ATOM = String.raw`[(]*\s*(?:\d+\.?\d*(?:[eE][+-]?\d+)?|[A-Za-zα-ωΑ-Ω_][A-Za-z0-9_α-ωΑ-Ω]*)\s*[)]*`
+      const VALUE_EXPR = new RegExp(`^${VALUE_ATOM}(?:\\s*(?:\\|\\||[*/+\\-.^|])\\s*${VALUE_ATOM}\\s*)*$`)
+      const isPart = (part) => {
+        if (/^\s*(series|parallel)\s*$/i.test(part)) return true
+        const kv = part.match(/^([A-Za-zα-ωΑ-Ω_][A-Za-z0-9_α-ωΑ-Ω]*)\s*=\s*(\S[\s\S]*)$/)
+        if (!kv) return false
+        return VALUE_EXPR.test(kv[2].trim()) // numbers/refs joined by operators — prose fails
+      }
       const candidates = cleaned.split(/\r?\n/).map((entry) => entry.replace(/^\s*(input|answer|output|solution)\s*[:=]\s*/i, '').trim()).filter((entry) => entry.includes('='))
-      const line = candidates.sort((a, b) => (b.match(/=/g) || []).length - (a.match(/=/g) || []).length)[0] || ''
+      // Prefer the line that starts with `net =` or is entirely solver-format parts;
+      // thinking-model reasoning embeds stray assignments inside prose sentences.
+      const line = candidates.sort((a, b) => {
+        const score = (entry) => {
+          const parts = entry.split(',').map((part) => tidyPart(part.trim())).filter(isPart)
+          return (entry.match(/^net\s*=/i) ? 10 : 0) + parts.length / Math.max(1, entry.split(',').length) + Math.min(parts.length, 4) / 10
+        }
+        return score(b) - score(a)
+      })[0] || ''
       if (!line) return response.status(502).json({ error: 'The model did not return a solver line — type the variables manually instead.' })
-      const parts = line.split(',').map((part) => part.trim()).filter((part) => /\b(series|parallel)\b/i.test(part) || /^[A-Za-zα-ωΑ-Ω_][A-Za-z0-9_α-ωΑ-Ω]*\s*=\s*[+\-.0-9A-Za-zα-ωΑ-Ω*/()eE\s^]+$/.test(part))
-      return response.json({ extraction: (parts.length ? parts.join(', ') : line).slice(0, 300), model, metrics: getInferenceMetrics(result) })
+      const seenPartKeys = new Set()
+      const parts = line.split(',').map((part) => tidyPart(part.trim())).filter(isPart).filter((part) => {
+        const key = part.split('=')[0].trim().toLowerCase()
+        return seenPartKeys.has(key) ? false : (seenPartKeys.add(key), true)
+      })
+      const seen = new Set(seenPartKeys)
+      const rescues = []
+      // Reasoning-style output buries values in prose — sweep the full text for
+      // anything the best line missed (net expression, Rn values, supply).
+      if (!seen.has('net')) {
+        const netExpr = cleaned.match(/net(?:\s*expression)?\s*(?:=|is|should be|of)\s*([A-Za-z0-9_β()][A-Za-z0-9_β()\s+|]*[A-Za-z0-9_β)])/i)
+        if (netExpr && /\d/.test(netExpr[1])) { rescues.push(`net = ${netExpr[1].replace(/\s+/g, ' ').trim()}`); seen.add('net') }
+        if (!seen.has('net')) {
+          // "...R1 in series with the parallel combination of R2 and R3" and its mirror
+          const refs = (text) => [...new Set([...text.matchAll(/\bR\d+\b/g)].map((ref) => ref[0]))]
+          const tailMatch = cleaned.match(/in series with (?:a |the )?parallel combination of ([^.;=]+)/i)
+          const before = cleaned.match(/parallel combination of ([^.;=]+?)\s+in series with (\bR\d+)\b/i)
+          const shape = tailMatch
+            ? { head: refs(cleaned.slice(0, tailMatch.index)).at(-1), tail: refs(tailMatch[1]) }
+            : before ? { head: before[2], tail: refs(before[1]) } : null
+          if (shape?.head && shape.tail.length > 1) {
+            rescues.push(`net = ${shape.head} + (${shape.tail.join(' || ')})`); seen.add('net')
+          }
+        }
+      }
+      for (const assignment of cleaned.matchAll(/\bR\d+\s*(?:=|is)\s*[+\-.0-9A-Za-zα-ωΑ-Ω*/()eE\s^]+/g)) {
+        const rescued = assignment[0].replace(/\bis\b/, '=').replace(/\s+(ohms?|volts?|v|amps?|amperes?)\b.*$/i, '').replace(/\.\s+[A-Z].*$/, '').trim()
+        const key = rescued.split('=')[0].trim().toLowerCase()
+        if (isPart(rescued) && !seen.has(key)) { rescues.push(rescued); seen.add(key) }
+      }
+      if (!seen.has('v') && !seen.has('e')) {
+        const supply = cleaned.match(/\b(emf|voltage|supply)\s*(?:=|is|of)\s*(\d+(?:\.\d+)?)\s*(?:volts?|v)?\b/i) || cleaned.match(/\b[VEε]\s*(?:=|is)\s*(\d+(?:\.\d+)?)\s*(?:volts?|v)?\b/i)
+        if (supply) rescues.push(`V = ${supply[2] ?? supply[1]}`)
+      }
+      const rescueKeys = new Set(rescues.map((r) => r.split('=')[0].trim().toLowerCase()))
+      const dedupedParts = parts.filter((part) => !rescueKeys.has(part.split('=')[0].trim().toLowerCase()))
+      const extraction = [...rescues, ...dedupedParts].filter(Boolean).sort((a, b) => (/^net\s*=/i.test(b) ? 1 : 0) - (/^net\s*=/i.test(a) ? 1 : 0)).join(', ') || line
+      return response.json({ extraction: extraction.slice(0, 300), model, metrics: getInferenceMetrics(result) })
     } catch (error) {
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
       return response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The model took too long to extract variables.' : 'The local agent could not reach Ollama for extraction.' })
