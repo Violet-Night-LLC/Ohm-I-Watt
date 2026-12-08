@@ -49,7 +49,7 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .offline-icon,.coach-orb{background:#0D2D1A;color:#76B900}
 .online-dot{background:#76B900}
 .profile-button{border-top-color:#2D2D2D}
-.avatar{background:#2D1A0D;color:#FFD4A8}
+.avatar{background:var(--avatar-bg,#2D1A0D);color:#FFD4A8}
 .profile-copy small{color:#888}
 .main-area{background:#000}
 .topbar{background:#1A1A1A;border-bottom-color:#333}
@@ -417,3 +417,17 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .tutor-attach-note{color:#999}
 .solver-inference-status{color:#999}
 .solver-inference-dot{background:#76B900}
+.solver-model-picker{background:#0D0D0D;border-color:#444;color:#FFF}
+.profile-field>span{color:#999}
+.profile-field input[type=text],.profile-field input:not([type]){background:#0D0D0D;border-color:#444;color:#FFF}
+.profile-color-swatch.selected{border-color:#76B900;box-shadow:0 0 0 2px #0D0D0D inset}
+.profile-stat{background:#1A1A1A;border-color:#333}
+.profile-stat small{color:#888}
+.profile-stat strong{color:#FFF}
+.profile-preferences{border-top-color:#333}
+.profile-toggle-row>span{color:#CCC}
+.profile-toggle-row small{color:#888}
+.profile-toggle{background:#2D2D2D;border-color:#444}
+.profile-toggle span{background:#CCC}
+.profile-toggle.on{background:#76B900;border-color:#76B900}
+.profile-toggle.on span{background:#0D0D0D}

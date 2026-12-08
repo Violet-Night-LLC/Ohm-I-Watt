@@ -149,3 +149,11 @@ html.reduce-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: .01s !important;
 }
+.admin-profile-row{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
+.admin-profile-avatar{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font:600 18px var(--font-display)}
+.admin-profile-input{display:grid;gap:3px;flex:1;min-width:0}
+.admin-profile-input small{color:#888;font:6.5px var(--mono);letter-spacing:.5px}
+.admin-profile-input input{width:100%;min-height:30px;padding:0 8px;background:#0D0D0D;border:1px solid #333;border-radius:6px;color:#FFF;font-size:10px}
+.admin-profile-colors{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.admin-profile-swatch{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+.admin-profile-swatch.selected{border-color:#76B900}

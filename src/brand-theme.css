@@ -67,7 +67,7 @@ h1,h2,h3,h4,strong{color:#FFF}
 .offline-card strong,.profile-copy strong{color:#FFF}
 .offline-card div span,.profile-copy small{color:#888}
 .offline-icon,.coach-orb{background:#1A1A1A!important;color:#76B900!important}
-.avatar{background:#2D1A0D!important;color:#FFD4A8!important}
+.avatar{background:var(--avatar-bg,#2D1A0D)!important;color:#FFD4A8!important}
 .topbar{background:#1A1A1A!important;border-color:#333!important}
 .breadcrumb,.topbar-date{color:#888}
 .breadcrumb strong{color:#FFF}

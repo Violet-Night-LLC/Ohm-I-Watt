@@ -2,10 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { checkOllama } from './ollama.js'
 import {
   APP_VERSION,
+  AVATAR_COLORS,
+  DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
+  PROFILE_KEY,
   SETTINGS_KEY,
   buildExportPayload,
   clearPrefixedKeys,
+  profileInitial,
   collectStorageData,
   formatBytes,
   recordsToCsv,
@@ -66,7 +70,7 @@ function Section({ eyebrow, title, children }) {
   )
 }
 
-export default function AdminPage({ records, inferenceHistory, settings, onSettingsChange, onResetProgress, onResetInference }) {
+export default function AdminPage({ records, inferenceHistory, settings, onSettingsChange, profile, onProfileChange, onResetProgress, onResetInference }) {
   const [models, setModels] = useState([])
   const [ollamaOnline, setOllamaOnline] = useState(null)
   const [modelChoice, setModelChoice] = useState(() => localStorage.getItem('ohmiwatt-ollama-model') || '')
@@ -194,6 +198,18 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
         </Section>
 
         <Section eyebrow="USER SETTINGS" title="Preferences">
+          {profile && onProfileChange && <div className="admin-field">
+            <span className="admin-field-label">Learner profile</span>
+            <div className="admin-profile-row">
+              <span className="admin-profile-avatar" style={{ background: profile.avatarColor }}>{profileInitial(profile.name)}</span>
+              <label className="admin-profile-input"><small>Display name</small><input value={profile.name} maxLength={40} onChange={(event) => onProfileChange({ ...profile, name: event.target.value })} /></label>
+              <label className="admin-profile-input"><small>Tagline</small><input value={profile.tagline} maxLength={60} onChange={(event) => onProfileChange({ ...profile, tagline: event.target.value })} /></label>
+            </div>
+            <div className="admin-profile-colors" role="group" aria-label="Avatar color">
+              {AVATAR_COLORS.map((color) => <button key={color} type="button" className={`admin-profile-swatch ${profile.avatarColor === color ? 'selected' : ''}`} style={{ background: color }} onClick={() => onProfileChange({ ...profile, avatarColor: color })} aria-label={`Avatar color ${color}`} aria-pressed={profile.avatarColor === color} />)}
+            </div>
+            <small>Shown in the sidebar, dashboard greeting, and exported backups.</small>
+          </div>}
           <label className="admin-field">
             <span className="admin-field-label">Local model for tutor &amp; assistant</span>
             <select value={modelChoice} onChange={(event) => saveModel(event.target.value)} disabled={ollamaOnline === false}>
@@ -229,6 +245,7 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
             <div className="admin-danger-row"><div><strong>Vocabulary mastery</strong><small>Which terms you marked as learned.</small></div><ConfirmButton label="Clear mastery" onConfirm={() => { localStorage.removeItem('ohmiwatt-vocabulary-progress'); refreshUsage() }} /></div>
             <div className="admin-danger-row"><div><strong>Course progress</strong><small>Read chapters and current position.</small></div><ConfirmButton label="Clear course" onConfirm={() => { localStorage.removeItem('ohmiwatt-course-progress'); refreshUsage() }} /></div>
             <div className="admin-danger-row"><div><strong>Calculator memory</strong><small>History, last expression, and mode.</small></div><ConfirmButton label="Clear calculator" onConfirm={() => { ['ohmiwatt-calculator-mode', 'ohmiwatt-calculator-history', 'ohmiwatt-calculator-expression', 'ohmiwatt-calculator-answer', 'ohmiwatt-calculator-angle', 'ohmiwatt-calculator-graph-angle', 'ohmiwatt-calculator-graph', 'ohmiwatt-calculator-x-min', 'ohmiwatt-calculator-x-max'].forEach((key) => localStorage.removeItem(key)); refreshUsage() }} /></div>
+            <div className="admin-danger-row"><div><strong>Learner profile</strong><small>Name, tagline, and avatar color.</small></div><ConfirmButton label="Reset profile" onConfirm={() => { localStorage.removeItem(PROFILE_KEY); onProfileChange?.(() => ({ ...DEFAULT_PROFILE })); refreshUsage() }} /></div>
             <div className="admin-danger-row"><div><strong>Settings</strong><small>Speech rate, motion, and model preference.</small></div><ConfirmButton label="Reset settings" onConfirm={() => { localStorage.removeItem(SETTINGS_KEY); localStorage.removeItem('ohmiwatt-ollama-model'); setModelChoice(''); onSettingsChange(() => ({ ...DEFAULT_SETTINGS })); refreshUsage() }} /></div>
             <div className="admin-danger-row nuclear"><div><strong>Erase everything</strong><small>Every Ohm I Watt! key — a clean slate.</small></div><ConfirmButton className="admin-danger nuclear" label="Erase all data" confirmLabel="Erase it all — confirm" onConfirm={() => eraseAndReload('All data erased.')} /></div>
           </div>

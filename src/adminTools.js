@@ -11,6 +11,29 @@ export const DEFAULT_SETTINGS = {
   reduceMotion: false,
 }
 
+export const PROFILE_KEY = 'ohmiwatt-profile'
+export const AVATAR_COLORS = ['#76B900', '#4A9B8E', '#8E7CC3', '#C96A5B', '#5B8CC9', '#C9A227']
+export const DEFAULT_PROFILE = {
+  name: 'Physics Learner',
+  tagline: 'Working through it',
+  avatarColor: AVATAR_COLORS[0],
+}
+
+export function profileWithDefaults(value) {
+  const parsed = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  const name = String(parsed.name ?? '').slice(0, 40).trim()
+  const tagline = String(parsed.tagline ?? '').slice(0, 60).trim()
+  return {
+    name: name || DEFAULT_PROFILE.name,
+    tagline: tagline || DEFAULT_PROFILE.tagline,
+    avatarColor: /^#[0-9a-f]{6}$/i.test(String(parsed.avatarColor || '')) ? parsed.avatarColor : DEFAULT_PROFILE.avatarColor,
+  }
+}
+
+export function profileInitial(name) {
+  return (String(name || '').match(/[a-z0-9]/i) || ['⚡'])[0].toUpperCase()
+}
+
 export function settingsWithDefaults(value) {
   const parsed = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   const rate = Number(parsed.speechRate)

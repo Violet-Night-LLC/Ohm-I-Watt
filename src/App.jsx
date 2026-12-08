@@ -6,7 +6,7 @@ import { prepareMathPreviewContent } from './math-markdown.js'
 import { askOllamaStream, checkOllama, extractSolverInput, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
 import { MAX_TUTOR_IMAGES, readImageFile } from './imageFiles.js'
 import NotationZoomLayer from './NotationZoomLayer.jsx'
-import { DEFAULT_SETTINGS, SETTINGS_KEY, settingsWithDefaults } from './adminTools.js'
+import { AVATAR_COLORS, DEFAULT_PROFILE, DEFAULT_SETTINGS, PROFILE_KEY, SETTINGS_KEY, profileInitial, profileWithDefaults, settingsWithDefaults } from './adminTools.js'
 import ScratchPad from './ScratchPad.jsx'
 import CircuitBuilder from './CircuitBuilder.jsx'
 import AiDisclaimer from './AiDisclaimer.jsx'
@@ -108,6 +108,14 @@ function loadSettings() {
   }
 }
 
+function loadProfile() {
+  try {
+    return profileWithDefaults(JSON.parse(localStorage.getItem(PROFILE_KEY)))
+  } catch {
+    return { ...DEFAULT_PROFILE }
+  }
+}
+
 function loadInferenceHistory() {
   try {
     const history = JSON.parse(localStorage.getItem('ohmiwatt-inference-history'))
@@ -177,6 +185,8 @@ function App() {
   const [searchContext, setSearchContext] = useState('')
   const [inferenceHistory, setInferenceHistory] = useState(loadInferenceHistory)
   const [settings, setSettings] = useState(loadSettings)
+  const [profile, setProfile] = useState(loadProfile)
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
   const [copiedMessage, setCopiedMessage] = useState(null)
   const [copyError, setCopyError] = useState('')
   const scratchUtilityRef = useRef(null)
@@ -213,6 +223,28 @@ function App() {
     }
     document.documentElement.classList.toggle('reduce-motion', settings.reduceMotion)
   }, [settings])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+    } catch {
+      // Keep the running session usable if browser storage is full.
+    }
+  }, [profile])
+
+  useEffect(() => {
+    if (!profileModalOpen) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setProfileModalOpen(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [profileModalOpen])
 
   useEffect(() => {
     if (!scratchModalOpen) return undefined
@@ -547,7 +579,7 @@ function App() {
         <div className="topic-links">{SKILLS.map((item) => <button key={item.name} className="topic-link" onClick={() => startPractice(item.name)}><span className={`topic-symbol ${item.tone}`}>{item.icon}</span>{item.name}</button>)}</div>
         <div className="sidebar-spacer" />
         <div className="offline-card"><span className="offline-icon"><Icon name="bolt" size={16} /></span><div><strong>Learning offline</strong><span>Your progress stays on this device.</span></div><span className="online-dot" aria-label="Offline-ready" /></div>
-        <button className="profile-button" aria-label="Learner profile"><span className="avatar">A</span><span className="profile-copy"><strong>Alex Morgan</strong><small>Physics learner</small></span><span className="profile-more">···</span></button>
+        <button className="profile-button" aria-label="Learner profile and preferences" onClick={() => setProfileModalOpen(true)}><span className="avatar" style={{ '--avatar-bg': profile.avatarColor }}>{profileInitial(profile.name)}</span><span className="profile-copy"><strong>{profile.name}</strong><small>{profile.tagline}</small></span><span className="profile-more">···</span></button>
       </aside>
       {mobileNavOpen && <button className="mobile-scrim" aria-label="Close menu" onClick={() => setMobileNavOpen(false)} />}
       <main className="main-area">
@@ -557,7 +589,7 @@ function App() {
           <div className="topbar-right"><button ref={scratchUtilityRef} className="scratch-utility-trigger" onClick={() => openScratchModal()} disabled={page === 'scratch'} aria-label="Open scratch pad utility"><Icon name="pencil" size={15} /><span>Scratch pad</span></button><button ref={calculatorUtilityRef} className="scratch-utility-trigger calculator-utility-trigger" onClick={openCalculatorModal} disabled={page === 'calculator'} aria-label="Open calculator utility"><Icon name="calculator" size={15} /><span>Calculator</span></button><button ref={searchUtilityRef} className="scratch-utility-trigger search-utility-trigger" onClick={() => openSearchModal()} aria-label="Open universal search"><Icon name="search" size={15} /><span>Search</span></button><span className="streak-pill"><span>✳</span> {streak} day streak</span><span className="topbar-divider" /><span className="topbar-date">{new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date())}</span></div>
         </header>
         <div className="page-content">
-          {page === 'overview' && <Dashboard onNavigate={navigate} onPractice={startPractice} progress={progress} accuracy={accuracy} level={level} streak={streak} skills={SKILLS} />}
+          {page === 'overview' && <Dashboard onNavigate={navigate} onPractice={startPractice} progress={progress} accuracy={accuracy} level={level} streak={streak} skills={SKILLS} learnerName={profile.name} />}
           {page === 'coursebook' && <Suspense fallback={<div className="course-loading">Opening the coursebook…</div>}><LazyCoursebookPage onPractice={startPractice} onApplied={openAppliedField} onAgent={() => navigate('agent')} onAskTutor={openTutor} onOpenScratch={openScratchModal} /></Suspense>}
           {page === 'vocabulary' && <Suspense fallback={<div className="course-loading">Opening the vocabulary guide…</div>}><LazyVocabularyPage onPractice={startPractice} onApplied={openAppliedField} onAgent={() => navigate('agent')} onAskTutor={openTutor} onOpenScratch={openScratchModal} onInference={recordInference} speechRate={settings.speechRate} /></Suspense>}
           {page === 'solver' && <ProblemSolverPage mode={solverMode} setMode={(mode) => { setSolverMode(mode); setSolverResult(null); setSolverError('') }} result={solverResult} error={solverError} onSolve={solveProblem} onAskTutor={openTutor} skills={SKILLS} speechRate={settings.speechRate} />}
@@ -571,12 +603,13 @@ function App() {
           {page === 'practice' && <PracticePage skill={skill} records={records} setSkill={(next) => { setSkill(next); setProblem(createProblem(next, level)); setFeedback(null); setSelected('') }} problem={problem} selected={selected} setSelected={setSelected} feedback={feedback} onSubmit={submitAnswer} onNext={nextProblem} onVoice={startListening} voiceMessage={voiceMessage} level={level} onAskTutor={openTutor} skills={SKILLS} />}
           {page === 'quizzes' && <QuizPage quiz={quiz} quizIndex={quizIndex} quizAnswers={quizAnswers} skill={skill} problem={problem} selected={selected} setSelected={setSelected} onStart={startPractice} onNext={handleQuizAnswer} onAskTutor={openTutor} onOpenScratch={openScratchModal} quizTopics={QUIZ_TOPICS} />}
           {page === 'progress' && <ProgressPage progress={progress} accuracy={accuracy} level={level} onPractice={startPractice} onNavigate={navigate} skills={SKILLS} />}
-          {page === 'admin' && <Suspense fallback={<div className="course-loading">Opening admin…</div>}><LazyAdminPage records={records} inferenceHistory={inferenceHistory} settings={settings} onSettingsChange={setSettings} onResetProgress={() => setProgress({ records: [] })} onResetInference={() => setInferenceHistory([])} /></Suspense>}
+          {page === 'admin' && <Suspense fallback={<div className="course-loading">Opening admin…</div>}><LazyAdminPage records={records} inferenceHistory={inferenceHistory} settings={settings} onSettingsChange={setSettings} profile={profile} onProfileChange={setProfile} onResetProgress={() => setProgress({ records: [] })} onResetInference={() => setInferenceHistory([])} /></Suspense>}
         </div>
         <footer className="footer"><span>Physics learning, offline-first.</span><span><Icon name="lock" size={13} /> Your learning data stays yours</span></footer>
       </main>
       {scratchModalOpen && <ScratchPadModal context={scratchContext} onClose={closeScratchModal} onAskTutor={openTutor} />}
       {calculatorModalOpen && <CalculatorModal onClose={closeCalculatorModal} onAskTutor={openTutor} />}
+      {profileModalOpen && <ProfileModal profile={profile} onProfile={setProfile} settings={settings} onSettings={setSettings} stats={{ solved: records.length, accuracy, level, streak }} onOpenAdmin={() => { setProfileModalOpen(false); navigate('admin') }} onClose={() => setProfileModalOpen(false)} />}
       {searchModalOpen && <Suspense fallback={null}><LazyUniversalSearch context={searchContext} pageContext={pageSearchContext} index={SEARCH_INDEX} onAction={runSearchAction} onClose={closeSearchModal} onInference={recordInference} /></Suspense>}
       <NotationZoomLayer />
     </div>
@@ -620,7 +653,7 @@ function preferredTutorModel(models, current) {
     || ''
 }
 
-function Dashboard({ onNavigate, onPractice, progress, accuracy, level, streak, skills }) {
+function Dashboard({ onNavigate, onPractice, progress, accuracy, level, streak, skills, learnerName }) {
   const count = progress.records.length
   const recent = progress.records.slice(0, 3)
   const weekStart = new Date()
@@ -631,7 +664,7 @@ function Dashboard({ onNavigate, onPractice, progress, accuracy, level, streak, 
   return (
     <div className="dashboard-page">
       <section className="welcome-row">
-        <div><p className="eyebrow">{today} <span className="eyebrow-line" /></p><h1>A little progress<br className="mobile-break" /> goes a <em>long way.</em></h1><p className="welcome-subtitle">Good to see you, Alex. Ready to make a circuit click?</p></div>
+        <div><p className="eyebrow">{today} <span className="eyebrow-line" /></p><h1>A little progress<br className="mobile-break" /> goes a <em>long way.</em></h1><p className="welcome-subtitle">Good to see you, {(learnerName || 'there').split(' ')[0]}. Ready to make a circuit click?</p></div>
         <div className="welcome-illustration" aria-hidden="true"><span className="illustration-orbit orbit-one" /><span className="illustration-orbit orbit-two" /><span className="illustration-spark spark-a">✳</span><span className="illustration-spark spark-b">·</span><span className="illustration-number">Ω</span><span className="illustration-equation">V = IR</span><span className="illustration-caption">little by little</span></div>
       </section>
       <section className="stats-grid" aria-label="Learning summary">
@@ -1073,8 +1106,19 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [extractNote, setExtractNote] = useState('')
   const [analyzerImage, setAnalyzerImage] = useState('')
   const [builderOpen, setBuilderOpen] = useState(false)
+  const [solverModels, setSolverModels] = useState([])
+  const [solverModel, setSolverModel] = useState(() => localStorage.getItem('ohmiwatt-solver-model') || '')
   const analyzerFileRef = useRef(null)
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
+  useEffect(() => {
+    let cancelled = false
+    checkOllama().then((status) => { if (!cancelled) setSolverModels(status.connected ? status.models : []) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => {
+    if (solverModel) localStorage.setItem('ohmiwatt-solver-model', solverModel)
+    else localStorage.removeItem('ohmiwatt-solver-model')
+  }, [solverModel])
   function analyze() {
     setAnalysis(classifyProblem(wordProblem))
   }
@@ -1104,12 +1148,14 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
       const status = await checkOllama()
       if (!status.connected) throw new Error('Ollama is not connected — start it and try again.')
       const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
-      const chosen = analyzerImage
+      const manual = solverModel && status.models.find((item) => item.name === solverModel)
+      const chosen = manual?.name || (analyzerImage
         ? (status.models.find((item) => item.name === saved && item.vision)?.name
           || status.models.find((item) => item.vision)?.name
           || '')
-        : preferredTutorModel(status.models, saved)
+        : preferredTutorModel(status.models, saved))
       if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
+      if (analyzerImage && manual && !manual.vision) throw new Error(`${manual.name} cannot read images — the diagram would be ignored. Pick a model marked · vision or remove the diagram.`)
       setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached diagram' : 'extracting the variables'} — vision models can take a minute…`)
       const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined })
       setMode(target)
@@ -1151,6 +1197,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
             <div className="solver-analyzer-actions">
               <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={wordProblem.trim().length < 8 || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
               <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a problem figure or circuit diagram — a vision model will read the topology"><Icon name="image" size={14} /> Attach diagram</button>
+              {solverModels.length > 0 && <select className="solver-model-picker" value={solverModel} onChange={(event) => setSolverModel(event.target.value)} disabled={extracting} aria-label="Choose the extraction model" title="Which local model reads the problem — Auto picks the saved tutor model, or a vision model when a diagram is attached"><option value="">Auto model</option>{solverModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>)}</select>}
               <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
             {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}</p>}
@@ -1162,7 +1209,9 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
                 const status = await checkOllama()
                 if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
                 const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
-                const chosen = status.models.find((item) => item.name === saved && item.vision)?.name
+                const manual = solverModel && status.models.find((item) => item.name === solverModel)
+                if (manual && !manual.vision) throw new Error(`${manual.name} cannot read images — pick a model marked · vision in the extraction model list.`)
+                const chosen = manual?.name || status.models.find((item) => item.name === saved && item.vision)?.name
                   || status.models.find((item) => item.vision)?.name
                   || ''
                 if (!chosen) throw new Error('No vision-capable model is installed — pull one like qwen3-vl or llava to read diagram images.')
@@ -1314,6 +1363,53 @@ function CalculatorModal({ onClose, onAskTutor }) {
   return <div className="calculator-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section ref={dialogRef} className="calculator-modal" role="dialog" aria-modal="true" aria-labelledby="calculator-modal-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={keepFocusInside}>
     <header className="calculator-modal-header"><div><p className="eyebrow">QUICK UTILITY</p><h2 id="calculator-modal-title">Calculator</h2></div><button className="calculator-modal-close" type="button" onClick={onClose} aria-label="Close calculator">×</button></header>
     <CalculatorPage onAskTutor={onAskTutor} />
+  </section></div>
+}
+
+function ProfileModal({ profile, onProfile, settings, onSettings, stats, onOpenAdmin, onClose }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    dialogRef.current?.querySelector('input')?.focus()
+  }, [])
+
+  function keepFocusInside(event) {
+    if (event.key !== 'Tab') return
+    const focusable = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')]
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  return <div className="calculator-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section ref={dialogRef} className="calculator-modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title" onMouseDown={(event) => event.stopPropagation()} onKeyDown={keepFocusInside}>
+    <header className="calculator-modal-header"><div><p className="eyebrow">YOUR SPACE</p><h2 id="profile-modal-title">Profile &amp; preferences</h2></div><button className="calculator-modal-close" type="button" onClick={onClose} aria-label="Close profile">×</button></header>
+    <div className="profile-modal-grid">
+      <section className="profile-card-edit">
+        <div className="profile-avatar-preview" style={{ background: profile.avatarColor }}><span>{profileInitial(profile.name)}</span></div>
+        <label className="profile-field"><span>Display name</span><input value={profile.name} maxLength={40} onChange={(event) => onProfile({ ...profile, name: event.target.value })} placeholder="What should we call you?" /></label>
+        <label className="profile-field"><span>Tagline</span><input value={profile.tagline} maxLength={60} onChange={(event) => onProfile({ ...profile, tagline: event.target.value })} placeholder="Physics learner" /></label>
+        <div className="profile-field"><span>Avatar color</span><div className="profile-color-row" role="group" aria-label="Avatar color">{AVATAR_COLORS.map((color) => <button key={color} type="button" className={`profile-color-swatch ${profile.avatarColor === color ? 'selected' : ''}`} style={{ background: color }} onClick={() => onProfile({ ...profile, avatarColor: color })} aria-label={`Avatar color ${color}`} aria-pressed={profile.avatarColor === color} />)}</div></div>
+      </section>
+      <section className="profile-stats" aria-label="Learning snapshot">
+        <div className="profile-stat"><small>PROBLEMS SOLVED</small><strong>{stats.solved}</strong></div>
+        <div className="profile-stat"><small>ACCURACY</small><strong>{stats.accuracy}%</strong></div>
+        <div className="profile-stat"><small>LEVEL</small><strong>{stats.level}</strong></div>
+        <div className="profile-stat"><small>STREAK</small><strong>{stats.streak}d</strong></div>
+      </section>
+    </div>
+    <section className="profile-preferences">
+      <p className="eyebrow">PREFERENCES</p>
+      <label className="profile-field"><span>Read-aloud speed <strong>{Number(settings.speechRate).toFixed(2)}×</strong></span><input type="range" min="0.5" max="2" step="0.05" value={settings.speechRate} onChange={(event) => onSettings({ ...settings, speechRate: Number(event.target.value) })} /></label>
+      <label className="profile-toggle-row"><span>Reduce motion <small>Tones down glow pulses and animated transitions.</small></span><button type="button" role="switch" aria-checked={settings.reduceMotion} className={`profile-toggle ${settings.reduceMotion ? 'on' : ''}`} onClick={() => onSettings({ ...settings, reduceMotion: !settings.reduceMotion })}><span /></button></label>
+    </section>
+    <div className="profile-modal-footer"><button className="button button-subtle" type="button" onClick={() => onProfile({ ...DEFAULT_PROFILE })}>Reset profile</button><button className="button button-subtle" type="button" onClick={onOpenAdmin}>Data, backups &amp; resets →</button></div>
   </section></div>
 }
 
