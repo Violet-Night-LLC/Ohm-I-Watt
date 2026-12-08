@@ -216,9 +216,12 @@ export function createApp() {
     const spec = EXTRACTION_SPECS[mode]
     if (!spec) return response.status(400).json({ error: 'Choose a supported solver topic.' })
     try {
+      const clientAbort = new AbortController()
+      response.on('close', () => { if (!response.writableFinished) clientAbort.abort() })
       const ollamaResponse = await requestOllama('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        signal: clientAbort.signal,
         body: JSON.stringify({
           model,
           messages: [

@@ -63,6 +63,8 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState('')
   const imageRef = useRef(null)
+  const importAbortRef = useRef(null)
+  useEffect(() => () => importAbortRef.current?.abort(), [])
 
   const apply = (fn) => setTree((current) => fn(current))
   const setValue = (id, value) => setValuesById((current) => ({ ...current, [id]: value }))
@@ -122,8 +124,10 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
     if (!file || !onExtractImage) return
     setImporting(true)
     setImportNote('')
+    const controller = new AbortController()
+    importAbortRef.current = controller
     try {
-      const text = await onExtractImage(file, setImportNote)
+      const text = await onExtractImage(file, setImportNote, controller.signal)
       try {
         applyParsedLine(text)
         setImportNote(`Diagram read into the builder: "${text}" — check the topology before solving.`)
@@ -132,8 +136,9 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
         setImportNote(`The model returned "${text}" — edit the line above if needed, then press Load line.`)
       }
     } catch (importError) {
-      setImportNote(importError.message)
+      setImportNote(importError.name === 'AbortError' ? 'Stopped — the diagram import was cancelled.' : importError.message)
     } finally {
+      importAbortRef.current = null
       setImporting(false)
     }
   }
@@ -148,6 +153,7 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
       <div className="cb-import">
         <input ref={imageRef} type="file" accept="image/*" hidden onChange={(event) => { importImage(event.target.files); event.target.value = '' }} />
         <button className="button button-subtle" type="button" onClick={() => imageRef.current?.click()} disabled={importing || !onExtractImage}>{importing ? 'Reading diagram…' : 'Import from picture'}</button>
+        {importing && <button className="button button-subtle solver-stop" type="button" onClick={() => importAbortRef.current?.abort()}>Stop</button>}
         <input value={lineDraft} onChange={(event) => setLineDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') importLine() }} placeholder="…or paste a solver line: net = R1 || (R2 + R3), V = 12" aria-label="Solver line to import" />
         <button className="button button-subtle" type="button" onClick={importLine} disabled={!lineDraft.trim()}>Load line</button>
       </div>

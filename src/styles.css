@@ -226,3 +226,5 @@ h1,h2,p{margin-top:0}
 .profile-modal-footer{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
 .profile-modal-footer .button{font-size:9px}
 @media(max-width:560px){.profile-modal-grid{grid-template-columns:1fr}}
+.solver-stop{margin-left:auto;min-height:22px;padding:0 9px;font-size:8px;color:#9a5a4a;border-color:#e3c9bf}
+.solver-stop:hover{border-color:#c96a5b;color:#c96a5b}

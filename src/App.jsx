@@ -1109,6 +1109,8 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [solverModels, setSolverModels] = useState([])
   const [solverModel, setSolverModel] = useState(() => localStorage.getItem('ohmiwatt-solver-model') || '')
   const analyzerFileRef = useRef(null)
+  const extractAbortRef = useRef(null)
+  useEffect(() => () => extractAbortRef.current?.abort(), [])
   const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
   useEffect(() => {
     let cancelled = false
@@ -1157,7 +1159,9 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
       if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
       if (analyzerImage && manual && !manual.vision) throw new Error(`${manual.name} cannot read images — the diagram would be ignored. Pick a model marked · vision or remove the diagram.`)
       setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached diagram' : 'extracting the variables'} — vision models can take a minute…`)
-      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined })
+      const controller = new AbortController()
+      extractAbortRef.current = controller
+      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined, signal: controller.signal })
       setMode(target)
       setInput(result.extraction)
       try {
@@ -1167,8 +1171,9 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
         setExtractNote(`${chosen} produced a line the solver can't fully parse — edit it below, then solve.`)
       }
     } catch (extractError) {
-      setExtractNote(extractError.message)
+      setExtractNote(extractError.name === 'AbortError' ? 'Stopped — nothing was extracted.' : extractError.message)
     } finally {
+      extractAbortRef.current = null
       setExtracting(false)
       setExtractStatus('')
     }
@@ -1200,11 +1205,11 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               {solverModels.length > 0 && <select className="solver-model-picker" value={solverModel} onChange={(event) => setSolverModel(event.target.value)} disabled={extracting} aria-label="Choose the extraction model" title="Which local model reads the problem — Auto picks the saved tutor model, or a vision model when a diagram is attached"><option value="">Auto model</option>{solverModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>)}</select>}
               <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
-            {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}</p>}
+            {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}<button className="button button-subtle solver-stop" type="button" onClick={() => extractAbortRef.current?.abort()}>Stop</button></p>}
             <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>
             {builderOpen && <CircuitBuilder
               onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }}
-              onExtractImage={async (file, onStatus) => {
+              onExtractImage={async (file, onStatus, signal) => {
                 const dataUrl = await readImageFile(file)
                 const status = await checkOllama()
                 if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
@@ -1221,6 +1226,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
                   problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
                   mode: 'Series/Parallel',
                   image: dataUrl.split(',')[1],
+                  signal,
                 })
                 return result.extraction
               }}
