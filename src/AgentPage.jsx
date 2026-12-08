@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askOllamaStream, checkOllama, combineAgentRuntime, getInferenceMetrics, getOllamaMetrics } from './ollama.js'
+import { MAX_TUTOR_IMAGES, pickImageFiles, readImageFile } from './imageFiles.js'
 import MathContent from './MathContent.jsx'
 import AiDisclaimer from './AiDisclaimer.jsx'
 import './agent-output.css'
@@ -40,6 +41,8 @@ function formatDuration(milliseconds) {
 function AgentIcon({ name }) {
   const path = name === 'pencil'
     ? <path d="m4 20 4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z" />
+    : name === 'image'
+    ? <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10.5" r="1.5" /><path d="m21 15-5-5-9 9" /></>
     : name === 'copy'
       ? <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>
     : <><path d="M5 12h14M13 6l6 6-6 6" /></>
@@ -75,7 +78,9 @@ export default function AgentPage({ inferenceHistory, onInference }) {
   const [compareMode, setCompareMode] = useState(false)
   const [compareSelection, setCompareSelection] = useState([])
   const [compareRuns, setCompareRuns] = useState([])
+  const [attachments, setAttachments] = useState([])
   const abortRef = useRef(null)
+  const fileInputRef = useRef(null)
 
   async function refreshRuntime() {
     setChecking(true)
@@ -106,13 +111,45 @@ export default function AgentPage({ inferenceHistory, onInference }) {
     if (model) localStorage.setItem('ohmiwatt-ollama-model', model)
   }, [model])
 
+  function buildUserMessage() {
+    const images = attachments.map((item) => item.dataUrl.split(',')[1])
+    return {
+      role: 'user',
+      content: prompt.trim() || '(attached diagram — please read it)',
+      ...(images.length ? { images } : {}),
+    }
+  }
+
+  async function attachImages(fileList) {
+    const files = pickImageFiles(fileList, Math.max(0, MAX_TUTOR_IMAGES - attachments.length))
+    if (!files.length) return
+    try {
+      const dataUrls = await Promise.all(files.map(readImageFile))
+      setAttachments((current) => [...current, ...dataUrls.map((dataUrl) => ({ dataUrl }))].slice(0, MAX_TUTOR_IMAGES))
+    } catch {
+      setError('Could not read that image — try a PNG or JPEG file.')
+    }
+  }
+
+  function visionWarning() {
+    if (!attachments.length) return ''
+    const installed = runtime?.installedModels || []
+    const nonVision = compareMode
+      ? compareSelection.filter((name) => !installed.find((item) => item.name === name)?.vision)
+      : installed.find((item) => item.name === model)?.vision ? [] : [model]
+    if (!nonVision.length) return ''
+    return `${nonVision.join(', ')} ${nonVision.length > 1 ? 'are' : 'is'} not vision-capable — attached diagrams will be ignored.`
+  }
+
   async function runExample(event) {
     event.preventDefault()
-    if (!runtime?.connected || !model || !prompt.trim() || running) return
+    if (!runtime?.connected || !model || (!prompt.trim() && !attachments.length) || running) return
+    const userMessage = buildUserMessage()
     setRunning(true)
     setError('')
     setAnswer('')
     setCopyStatus('')
+    setAttachments([])
     setWorkStatus('Connecting to the selected local model…')
     const startedAt = performance.now()
     const controller = new AbortController()
@@ -121,7 +158,7 @@ export default function AgentPage({ inferenceHistory, onInference }) {
     try {
       const result = await askOllamaStream({
         model,
-        messages: [{ role: 'user', content: prompt.trim() }],
+        messages: [userMessage],
         context: '',
         walkthrough: showWalkthrough,
         signal: controller.signal,
@@ -131,13 +168,13 @@ export default function AgentPage({ inferenceHistory, onInference }) {
           setAnswer((current) => current + token)
         },
       })
-      const metrics = getInferenceMetrics(result, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+      const metrics = getInferenceMetrics(result, [userMessage], '', performance.now() - startedAt)
       setAnswer(result.message)
       onInference({ model: result.model, ...metrics, timestamp: new Date().toISOString() })
       setWorkStatus('Walkthrough complete.')
     } catch (requestError) {
       if (controller.signal.aborted) {
-        const metrics = getInferenceMetrics({ message: partialAnswer }, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+        const metrics = getInferenceMetrics({ message: partialAnswer }, [userMessage], '', performance.now() - startedAt)
         if (partialAnswer.trim()) onInference({ model, ...metrics, timestamp: new Date().toISOString() })
         setWorkStatus(partialAnswer.trim() ? 'Generation stopped — partial work is shown.' : 'Generation stopped before a reply arrived.')
       } else {
@@ -160,12 +197,14 @@ export default function AgentPage({ inferenceHistory, onInference }) {
   }
 
   async function runComparison() {
-    if (!runtime?.connected || compareSelection.length < 2 || !prompt.trim() || running) return
+    if (!runtime?.connected || compareSelection.length < 2 || (!prompt.trim() && !attachments.length) || running) return
+    const userMessage = buildUserMessage()
     const queue = compareSelection.map((name) => ({ name, status: 'queued', answer: '', metrics: null, elapsedMs: null, error: '' }))
     setCompareRuns(queue)
     setRunning(true)
     setError('')
     setAnswer('')
+    setAttachments([])
     const controller = new AbortController()
     abortRef.current = controller
     for (const entry of queue) {
@@ -179,7 +218,7 @@ export default function AgentPage({ inferenceHistory, onInference }) {
       try {
         const result = await askOllamaStream({
           model: entry.name,
-          messages: [{ role: 'user', content: prompt.trim() }],
+          messages: [userMessage],
           context: '',
           walkthrough: showWalkthrough,
           signal: controller.signal,
@@ -188,13 +227,13 @@ export default function AgentPage({ inferenceHistory, onInference }) {
             setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, answer: run.answer + token } : run))
           },
         })
-        const metrics = getInferenceMetrics(result, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+        const metrics = getInferenceMetrics(result, [userMessage], '', performance.now() - startedAt)
         onInference({ model: result.model, ...metrics, timestamp: new Date().toISOString() })
         setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, status: 'done', answer: result.message, metrics, elapsedMs: performance.now() - startedAt } : run))
       } catch (requestError) {
         const aborted = controller.signal.aborted
         if (aborted && partial.trim()) {
-          const metrics = getInferenceMetrics({ message: partial }, [{ role: 'user', content: prompt.trim() }], '', performance.now() - startedAt)
+          const metrics = getInferenceMetrics({ message: partial }, [userMessage], '', performance.now() - startedAt)
           onInference({ model: entry.name, ...metrics, timestamp: new Date().toISOString() })
         }
         setCompareRuns((runs) => runs.map((run) => run.name === entry.name ? { ...run, status: aborted ? 'stopped' : 'error', error: aborted ? 'Stopped.' : requestError.message } : run))
@@ -240,7 +279,7 @@ export default function AgentPage({ inferenceHistory, onInference }) {
         <section className="agent-playground">
           <div className="agent-section-heading"><div><p className="eyebrow">LOCAL INFERENCE PLAYGROUND</p><h2>Run an agent example</h2></div><span className="agent-local-badge">127.0.0.1 · local only</span></div>
           <div className="agent-example-chips" aria-label="Example prompts">{EXAMPLES.map((example) => <button key={example.label} className="agent-example-chip" onClick={() => setPrompt(example.prompt)}>{example.label}</button>)}</div>
-          <form onSubmit={compareMode ? (event) => { event.preventDefault(); runComparison() } : runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model{compareMode ? 's' : ''}</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a physics or circuit question…" /><div className="agent-prompt-controls">{compareMode ? <div className="agent-compare-picker" role="group" aria-label="Models to compare">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <button key={item.name} type="button" className={`agent-compare-chip ${compareSelection.includes(item.name) ? 'selected' : ''}`} onClick={() => toggleCompareModel(item.name)} aria-pressed={compareSelection.includes(item.name)}>{item.name}</button>) : <span>No models installed</span>}</div> : <select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}</option>) : <option value="">No model installed</option>}</select>}<button className="button button-primary" type="submit" disabled={!runtime?.connected || !prompt.trim() || running || (compareMode ? compareSelection.length < 2 : !model)}>{running ? 'Streaming solution…' : compareMode ? `Compare ${compareSelection.length || ''} models` : 'Run inference'} <AgentIcon name="arrow" /></button>{running && <button type="button" className="button button-subtle agent-stop" onClick={stopGeneration}>Stop inference</button>}</div><div className="agent-prompt-toggles"><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label><label className="agent-walkthrough-toggle"><input type="checkbox" checked={compareMode} onChange={(event) => setCompareMode(event.target.checked)} /> Compare the same prompt across models</label>{compareMode && <span className="agent-compare-hint">{compareSelection.length < 2 ? 'Pick at least two models.' : 'Models run one at a time so each gets clean timing.'}</span>}</div></form>
+          <form onSubmit={compareMode ? (event) => { event.preventDefault(); runComparison() } : runExample} className="agent-prompt-form"><label className="solver-label" htmlFor="agent-prompt">Prompt for the selected local model{compareMode ? 's' : ''}</label><textarea id="agent-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={4000} rows={3} placeholder="Try a physics or circuit question…" />{attachments.length > 0 && <div className="agent-attachments">{attachments.map((item, index) => <span className="agent-attachment" key={index}><img src={item.dataUrl} alt={`Attached diagram ${index + 1}`} /><button type="button" onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove attached diagram ${index + 1}`}>×</button></span>)}</div>}<input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { attachImages(event.target.files); event.target.value = '' }} /><div className="agent-prompt-controls">{compareMode ? <div className="agent-compare-picker" role="group" aria-label="Models to compare">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <button key={item.name} type="button" className={`agent-compare-chip ${compareSelection.includes(item.name) ? 'selected' : ''}`} onClick={() => toggleCompareModel(item.name)} aria-pressed={compareSelection.includes(item.name)} title={item.vision ? 'Vision-capable — can read attached diagrams' : 'Text only'}>{item.name}{item.vision ? ' · vision' : ''}</button>) : <span>No models installed</span>}</div> : <select value={model} onChange={(event) => setModel(event.target.value)} disabled={!runtime?.installedModels?.length} aria-label="Choose a local model">{runtime?.installedModels?.length ? runtime.installedModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>) : <option value="">No model installed</option>}</select>}<button type="button" className="button button-subtle" onClick={() => fileInputRef.current?.click()} disabled={running} title="Attach a circuit diagram or problem figure for vision models"><AgentIcon name="image" /> Diagram</button><button className="button button-primary" type="submit" disabled={!runtime?.connected || (!prompt.trim() && !attachments.length) || running || (compareMode ? compareSelection.length < 2 : !model)}>{running ? 'Streaming solution…' : compareMode ? `Compare ${compareSelection.length || ''} models` : 'Run inference'} <AgentIcon name="arrow" /></button>{running && <button type="button" className="button button-subtle agent-stop" onClick={stopGeneration}>Stop inference</button>}</div><div className="agent-prompt-toggles"><label className="agent-walkthrough-toggle"><input type="checkbox" checked={showWalkthrough} onChange={(event) => setShowWalkthrough(event.target.checked)} /> Show learner-facing work as it is generated</label><label className="agent-walkthrough-toggle"><input type="checkbox" checked={compareMode} onChange={(event) => setCompareMode(event.target.checked)} /> Compare the same prompt across models</label>{compareMode && <span className="agent-compare-hint">{compareSelection.length < 2 ? 'Pick at least two models.' : 'Models run one at a time so each gets clean timing.'}</span>}</div>{visionWarning() && <p className="agent-vision-warning" role="status">{visionWarning()}</p>}</form>
           {error && <p className="solver-error" role="alert">{error}</p>}
           {running && !answer && !compareMode && <p className="agent-stream-status" role="status">{workStatus}</p>}
           {compareMode && compareRuns.length > 0 && <div className="agent-compare-grid" aria-label="Model comparison results">{compareRuns.map((run) => <article className={`agent-answer agent-compare-card ${run.status}`} key={run.name}><div className="agent-answer-heading"><div><strong>{run.name}</strong><span className="agent-answer-model">{run.status === 'queued' ? 'queued' : run.status === 'running' ? 'generating…' : run.status === 'done' ? `done in ${(run.elapsedMs / 1000).toFixed(1)} s` : run.status === 'skipped' ? 'skipped' : run.status === 'stopped' ? 'stopped' : 'failed'}</span></div>{run.metrics && <InferenceMeter metrics={run.metrics} />}</div>{run.error ? <p className="solver-error">{run.error}</p> : run.answer ? <div className="agent-answer-live"><MathContent className="agent-answer-content" content={run.answer} /></div> : <p className="agent-compare-waiting">{run.status === 'running' ? 'Loading model and generating…' : 'Waiting for earlier models to finish…'}</p>}</article>)}</div>}

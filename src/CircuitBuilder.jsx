@@ -123,7 +123,7 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
     setImporting(true)
     setImportNote('')
     try {
-      const text = await onExtractImage(file)
+      const text = await onExtractImage(file, setImportNote)
       try {
         applyParsedLine(text)
         setImportNote(`Diagram read into the builder: "${text}" — check the topology before solving.`)

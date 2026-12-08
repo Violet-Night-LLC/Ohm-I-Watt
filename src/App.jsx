@@ -4,6 +4,7 @@ import { classifyProblem } from './problemClassifier.js'
 import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import { prepareMathPreviewContent } from './math-markdown.js'
 import { askOllamaStream, checkOllama, extractSolverInput, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
+import { MAX_TUTOR_IMAGES, readImageFile } from './imageFiles.js'
 import NotationZoomLayer from './NotationZoomLayer.jsx'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, settingsWithDefaults } from './adminTools.js'
 import ScratchPad from './ScratchPad.jsx'
@@ -817,29 +818,7 @@ function InferenceMeter({ metrics }) {
   </div>
 }
 
-const MAX_TUTOR_IMAGES = 4
 const TUTOR_IMAGE_PLACEHOLDER = '(attached diagram — please read it)'
-
-function readImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const image = new Image()
-    const objectUrl = URL.createObjectURL(file)
-    image.onload = () => {
-      const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(image.width * scale))
-      canvas.height = Math.max(1, Math.round(image.height * scale))
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
-      URL.revokeObjectURL(objectUrl)
-      resolve(canvas.toDataURL('image/jpeg', 0.85))
-    }
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      reject(new Error('unreadable image'))
-    }
-    image.src = objectUrl
-  })
-}
 
 function stripTutorImages(messages) {
   const lastImageIndex = messages.reduce((latest, message, index) => (message.images?.length ? index : latest), -1)
@@ -864,6 +843,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   const cancelReasonRef = useRef('')
   const messageEndRef = useRef(null)
   const [attachments, setAttachments] = useState([])
+  const [attachNote, setAttachNote] = useState('')
   const fileInputRef = useRef(null)
 
   async function refreshConnection() {
@@ -889,6 +869,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
 
   useEffect(() => {
     if (model) localStorage.setItem('ohmiwatt-ollama-model', model)
+    setAttachNote('')
   }, [model])
 
   useEffect(() => {
@@ -1016,6 +997,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     try {
       const dataUrls = await Promise.all(files.map(readImageFile))
       setAttachments((current) => [...current, ...dataUrls.map((dataUrl) => ({ dataUrl }))].slice(0, MAX_TUTOR_IMAGES))
+      setAttachNote('')
     } catch {
       setError('Could not read that image — try a PNG or JPEG file.')
     }
@@ -1024,9 +1006,20 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   function pasteImages(event) {
     const files = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
     if (!files.length) return
-    if (!visionReady) return
     event.preventDefault()
+    if (!visionReady) {
+      setAttachNote(`${model || 'The selected model'} cannot read images — pick a model marked · vision in the list above.`)
+      return
+    }
     attachFiles(files)
+  }
+
+  function requestAttach() {
+    if (!visionReady) {
+      setAttachNote(`${model || 'The selected model'} cannot read images — pick a model marked · vision in the list above.`)
+      return
+    }
+    fileInputRef.current?.click()
   }
 
   const ready = connection === 'connected' && Boolean(model)
@@ -1048,6 +1041,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
           </div>
           {context && <div className="tutor-context"><span><Icon name="check" size={13} /> Problem context attached</span><button onClick={clearContext} aria-label="Remove attached problem context">Remove</button><p>{context.split('\n')[0]}</p></div>}
           {attachments.length > 0 && <div className="tutor-attachments"><span className="tutor-attachments-label"><Icon name="image" size={13} /> {attachments.length} diagram{attachments.length > 1 ? 's' : ''} attached</span>{attachments.map((item, index) => <span className="tutor-attachment" key={index}><img src={item.dataUrl} alt={`Attached diagram ${index + 1}`} /><button type="button" onClick={() => setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove attached diagram ${index + 1}`}>×</button></span>)}</div>}
+          {attachNote && <p className="tutor-attach-note" role="status">{attachNote}</p>}
           {error && <div className="tutor-error" role="alert"><span>{error}</span><button onClick={refreshConnection}>Check connection</button></div>}
           {copyError && <p className="copy-error" role="status">{copyError}</p>}
           <form className="tutor-composer" onSubmit={sendMessage}>
@@ -1057,7 +1051,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
             {showDraftPreview && <section className="tutor-draft-preview" aria-label="Formatted message preview"><span className="tutor-draft-preview-label">FORMATTED PREVIEW</span><MathContent className="tutor-draft-preview-content" content={draftPreview} /></section>}
             <div className="tutor-composer-tools">
               <span>Build a formula · pasted notation previews below</span>
-              <button type="button" className="tutor-attach-button" onClick={() => fileInputRef.current?.click()} disabled={!ready || !visionReady || sending} title={visionReady ? 'Attach a circuit diagram or problem figure' : 'The selected model cannot read images — pick a vision model (llava, qwen-vl, gemma3…)'}><Icon name="image" size={14} /> Add diagram</button>
+              <button type="button" className={`tutor-attach-button ${visionReady ? '' : 'no-vision'}`} onClick={requestAttach} disabled={!ready || sending} title={visionReady ? 'Attach a circuit diagram or problem figure' : 'The selected model cannot read images — pick a model marked · vision'}><Icon name="image" size={14} /> Add diagram</button>
               <MathNotationPicker className="tutor-formula-picker" mode="formula" buttonLabel="Formula builder" onSelect={insertTutorNotation} />
             </div>
             <div className="tutor-composer-bottom"><span>{sending ? `Generating with ${model} · stop to switch models` : ready ? `Private local session · ${draft.length}/4,000` : 'No cloud tutor fallback is used'}</span>{sending ? <button className="button tutor-stop-button" type="button" aria-label="Stop the current tutor response" onClick={stopGeneration}>Stop</button> : <button className="button button-primary" type="submit" disabled={!ready || (!draft.trim() && !attachments.length)}>Ask tutor <Icon name="arrow" size={15} /></button>}</div>
@@ -1075,6 +1069,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
   const [wordProblem, setWordProblem] = useState('')
   const [analysis, setAnalysis] = useState(null)
   const [extracting, setExtracting] = useState(false)
+  const [extractStatus, setExtractStatus] = useState('')
   const [extractNote, setExtractNote] = useState('')
   const [analyzerImage, setAnalyzerImage] = useState('')
   const [builderOpen, setBuilderOpen] = useState(false)
@@ -1115,6 +1110,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
           || '')
         : preferredTutorModel(status.models, saved)
       if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
+      setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached diagram' : 'extracting the variables'} — vision models can take a minute…`)
       const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined })
       setMode(target)
       setInput(result.extraction)
@@ -1128,6 +1124,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
       setExtractNote(extractError.message)
     } finally {
       setExtracting(false)
+      setExtractStatus('')
     }
   }
   function readSteps() {
@@ -1156,10 +1153,11 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a problem figure or circuit diagram — a vision model will read the topology"><Icon name="image" size={14} /> Attach diagram</button>
               <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
             </div>
+            {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}</p>}
             <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>
             {builderOpen && <CircuitBuilder
               onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }}
-              onExtractImage={async (file) => {
+              onExtractImage={async (file, onStatus) => {
                 const dataUrl = await readImageFile(file)
                 const status = await checkOllama()
                 if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
@@ -1168,6 +1166,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
                   || status.models.find((item) => item.vision)?.name
                   || ''
                 if (!chosen) throw new Error('No vision-capable model is installed — pull one like qwen3-vl or llava to read diagram images.')
+                onStatus?.(`${chosen} is reading the diagram — vision models can take a minute…`)
                 const result = await extractSolverInput({
                   model: chosen,
                   problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
