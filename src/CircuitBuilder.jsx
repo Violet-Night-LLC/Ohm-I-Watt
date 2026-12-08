@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CircuitSchematic from './CircuitSchematic.jsx'
 import { collectLeaves, leafLabels, netGroup, netInput, resistorLeaf, solverLine, solverLineToTree } from './circuitNet.js'
 

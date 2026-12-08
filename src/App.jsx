@@ -1143,7 +1143,7 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
     attachAnalyzerImage(files)
   }
   async function extractWithModel() {
-    const target = analysis?.best?.mode || mode
+    const target = analysis?.best?.mode || (analyzerImage ? 'auto' : mode)
     setExtracting(true)
     setExtractNote('')
     try {
@@ -1158,15 +1158,22 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
         : preferredTutorModel(status.models, saved))
       if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
       if (analyzerImage && manual && !manual.vision) throw new Error(`${manual.name} cannot read images — the diagram would be ignored. Pick a model marked · vision or remove the diagram.`)
-      setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached diagram' : 'extracting the variables'} — vision models can take a minute…`)
+      setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached screenshot' : 'extracting the variables'} — vision models can take a minute…`)
       const controller = new AbortController()
       extractAbortRef.current = controller
-      const result = await extractSolverInput({ model: chosen, problem: wordProblem, mode: target, image: analyzerImage ? analyzerImage.split(',')[1] : undefined, signal: controller.signal })
-      setMode(target)
+      const result = await extractSolverInput({
+        model: chosen,
+        problem: wordProblem.trim() || 'The attached screenshot shows a physics problem — read the diagram, the question text, and the numbers. Ignore the answer choices.',
+        mode: target,
+        image: analyzerImage ? analyzerImage.split(',')[1] : undefined,
+        signal: controller.signal,
+      })
+      const resolvedMode = skills.some((item) => item.name === result.topic) ? result.topic : (target === 'auto' ? mode : target)
+      setMode(resolvedMode)
       setInput(result.extraction)
       try {
-        solveMathInput(target, result.extraction)
-        setExtractNote(`Extracted with ${chosen} into the ${target} format — check the values, then solve.`)
+        solveMathInput(resolvedMode, result.extraction)
+        setExtractNote(`Extracted with ${chosen} into the ${resolvedMode} format${target === 'auto' && result.topic ? ' (topic detected from the screenshot)' : ''} — check the values, then solve.`)
       } catch {
         setExtractNote(`${chosen} produced a line the solver can't fully parse — edit it below, then solve.`)
       }
@@ -1197,13 +1204,13 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
               <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} onPaste={pasteAnalyzerImage} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it. You can also paste a screenshot of the problem." />
               <button className="button button-subtle" type="button" onClick={analyze} disabled={wordProblem.trim().length < 8}>Identify <Icon name="arrow" size={14} /></button>
             </div>
-            {analyzerImage && <div className="solver-analyzer-image"><img src={analyzerImage} alt="Problem diagram to send to the extraction model" /><button type="button" onClick={() => setAnalyzerImage('')} aria-label="Remove attached diagram">×</button><span>The diagram goes to a vision model so it can read the circuit topology.</span></div>}
+            {analyzerImage && <div className="solver-analyzer-image"><img src={analyzerImage} alt="Problem diagram to send to the extraction model" /><button type="button" onClick={() => setAnalyzerImage('')} aria-label="Remove attached diagram">×</button><span>A full problem screenshot works too — the vision model reads the diagram, question, and detects the topic.</span></div>}
             <input ref={analyzerFileRef} type="file" accept="image/*" hidden onChange={(event) => { attachAnalyzerImage(event.target.files); event.target.value = '' }} />
             <div className="solver-analyzer-actions">
-              <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={wordProblem.trim().length < 8 || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
-              <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a problem figure or circuit diagram — a vision model will read the topology"><Icon name="image" size={14} /> Attach diagram</button>
+              <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={(wordProblem.trim().length < 8 && !analyzerImage) || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
+              <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a screenshot of the whole problem — question, diagram, and answer choices. A vision model detects the topic and reads the values."><Icon name="image" size={14} /> Attach diagram</button>
               {solverModels.length > 0 && <select className="solver-model-picker" value={solverModel} onChange={(event) => setSolverModel(event.target.value)} disabled={extracting} aria-label="Choose the extraction model" title="Which local model reads the problem — Auto picks the saved tutor model, or a vision model when a diagram is attached"><option value="">Auto model</option>{solverModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>)}</select>}
-              <span className="solver-analyzer-hint">The model only reads the problem (and diagram) and writes solver variables — the lab still does the math.</span>
+              <span className="solver-analyzer-hint">The model only reads the problem (or a full screenshot of it) and writes solver variables — the lab still does the math.</span>
             </div>
             {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}<button className="button button-subtle solver-stop" type="button" onClick={() => extractAbortRef.current?.abort()}>Stop</button></p>}
             <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>

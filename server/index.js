@@ -66,6 +66,17 @@ const EXTRACTION_SPECS = {
   },
 }
 
+// A whole-problem screenshot carries the question, diagram, and answer choices —
+// the model must also say which solver topic it belongs to.
+const AUTO_EXTRACTION_SPEC = {
+  spec: `identify the topic AND extract its givens. Reply with exactly two lines:\nLine 1: topic = <exactly one of: ${Object.keys(EXTRACTION_SPECS).join(', ')}>\nLine 2: the solver input line for that topic.\nFormats — Ohm's Law: V =, I =, R = (any two); Power: two of V =, I =, R =, P =; Series/Parallel: Rn = <ohms or expression> plus net = <network expression using + for series and || for parallel>, optional V = <volts>, I = <amps>, Pn = <P0>, find <target: Pn, In, Vn, Req, Itotal, or Ptotal>; Drift Velocity: n = <carriers/m^3>, A = <m^2>, I = <amps>; Carrier Concentration: Nd = or Na = <per cm^3> with ni = <per cm^3>; Diode Equation: I0 = <amps>, V = <volts>[, n = <ideality>]; BJT Gains: beta =, IB = <microamps>; JFET/MOSFET: IDSS = <mA>, VP = <volts>, VGS = <volts> or k = <mA/V^2>, Vth = <volts>, VGS = <volts>.\nThe image shows the full problem — read the diagram, the question text, and the numbers. IGNORE the answer-choice options; they are never givens.`,
+  example: `Problem: [screenshot of a textbook question: "A 12 V battery feeds R1 = 10 in series with the parallel pair R2 = 20 and R3 = 30. Find the total current. (a) 0.28 A (b) 0.40 A (c) 0.71 A (d) 2.0 A"]\ntopic = Series/Parallel\nnet = R1 + (R2 || R3), R1 = 10, R2 = 20, R3 = 30, V = 12`,
+}
+
+function normalizeTopicName(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
 function validateTutorRequest({ model, messages, context = '' }) {
   if (typeof model !== 'string' || !/^[\w][\w./:-]{0,127}$/.test(model)) return 'Choose a valid installed Ollama model.'
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) return 'Send a conversation with up to 20 messages.'
@@ -213,7 +224,7 @@ export function createApp() {
     if (typeof model !== 'string' || !/^[\w][\w./:-]{0,127}$/.test(model)) return response.status(400).json({ error: 'Choose a valid installed Ollama model.' })
     if (typeof problem !== 'string' || !problem.trim() || problem.length > 3000) return response.status(400).json({ error: 'Send a word problem under 3,000 characters.' })
     if (image !== undefined && (typeof image !== 'string' || image.length > 5500000 || /[^A-Za-z0-9+/=]/.test(image))) return response.status(400).json({ error: 'The attached image must be a base64 image under about 4 MB.' })
-    const spec = EXTRACTION_SPECS[mode]
+    const spec = mode === 'auto' ? AUTO_EXTRACTION_SPEC : EXTRACTION_SPECS[mode]
     if (!spec) return response.status(400).json({ error: 'Choose a supported solver topic.' })
     try {
       const clientAbort = new AbortController()
@@ -258,7 +269,15 @@ export function createApp() {
         if (!kv) return false
         return VALUE_EXPR.test(kv[2].trim()) // numbers/refs joined by operators — prose fails
       }
-      const candidates = cleaned.split(/\r?\n/).map((entry) => entry.replace(/^\s*(input|answer|output|solution)\s*[:=]\s*/i, '').trim()).filter((entry) => entry.includes('='))
+      // Auto mode asks for a leading `topic =` line — keep it out of the solver
+      // line and surface it as a separate field instead.
+      let topic = ''
+      if (mode === 'auto') {
+        const topicMatch = cleaned.match(/topic\s*[:=]\s*([A-Za-z][A-Za-z0-9 '/&-]{0,40})/i)
+        const wanted = normalizeTopicName(topicMatch?.[1] || '')
+        topic = wanted ? (Object.keys(EXTRACTION_SPECS).find((name) => normalizeTopicName(name) === wanted) || '') : ''
+      }
+      const candidates = cleaned.split(/\r?\n/).map((entry) => entry.replace(/^\s*(input|answer|output|solution|topic)\s*[:=]\s*/i, '').trim()).filter((entry) => entry.includes('='))
       // Prefer the line that starts with `net =` or is entirely solver-format parts;
       // thinking-model reasoning embeds stray assignments inside prose sentences.
       const line = candidates.sort((a, b) => {
@@ -272,6 +291,7 @@ export function createApp() {
       const seenPartKeys = new Set()
       const parts = line.split(',').map((part) => tidyPart(part.trim())).filter(isPart).filter((part) => {
         const key = part.split('=')[0].trim().toLowerCase()
+        if (key === 'topic') return false
         return seenPartKeys.has(key) ? false : (seenPartKeys.add(key), true)
       })
       const seen = new Set(seenPartKeys)
@@ -306,7 +326,7 @@ export function createApp() {
       const rescueKeys = new Set(rescues.map((r) => r.split('=')[0].trim().toLowerCase()))
       const dedupedParts = parts.filter((part) => !rescueKeys.has(part.split('=')[0].trim().toLowerCase()))
       const extraction = [...rescues, ...dedupedParts].filter(Boolean).sort((a, b) => (/^net\s*=/i.test(b) ? 1 : 0) - (/^net\s*=/i.test(a) ? 1 : 0)).join(', ') || line
-      return response.json({ extraction: extraction.slice(0, 300), model, metrics: getInferenceMetrics(result) })
+      return response.json({ extraction: extraction.slice(0, 300), ...(topic ? { topic } : {}), model, metrics: getInferenceMetrics(result) })
     } catch (error) {
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
       return response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The model took too long to extract variables.' : 'The local agent could not reach Ollama for extraction.' })
