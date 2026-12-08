@@ -424,8 +424,8 @@ export function createApp() {
 
   const dist = path.join(root, 'dist')
   if (existsSync(path.join(dist, 'index.html'))) {
-    app.use(express.static(dist, { index: false }))
-    app.get(/.*/, (_request, response) => response.sendFile(path.join(dist, 'index.html')))
+    app.use(express.static(dist, { index: false, immutable: true, maxAge: '30d', setHeaders: (response, filePath) => { if (filePath.endsWith('service-worker.js')) response.setHeader('cache-control', 'no-cache') } }))
+    app.get(/.*/, (_request, response) => response.sendFile(path.join(dist, 'index.html'), { headers: { 'cache-control': 'no-cache' } }))
   } else {
     app.get('/', (_request, response) => response.json({ status: 'ready', message: 'Start the Vite development server to use Ohm I Watt!.' }))
   }

@@ -33,6 +33,12 @@ createRoot(document.getElementById('root')).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
+    // A previously cached index.html can reference deleted hashed assets — when
+    // an updated worker takes control, reload once so the page self-heals.
+    const hadController = Boolean(navigator.serviceWorker.controller)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) window.location.reload()
+    })
     navigator.serviceWorker.register('/service-worker.js')
   })
 }
