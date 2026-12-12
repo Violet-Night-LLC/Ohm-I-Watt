@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createAppliedProblem, createProblem, solveMathInput } from './math.js'
-import { classifyProblem } from './problemClassifier.js'
 import { LED_PRESETS, ledResistor, voltageDivider } from './benchTools.js'
 import { prepareMathPreviewContent } from './math-markdown.js'
 import { askOllamaStream, checkOllama, extractSolverInput, getInferenceMetrics, normalizeTutorResponse } from './ollama.js'
@@ -28,7 +27,6 @@ const FALLBACK_NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'coursebook', label: 'Coursebook', icon: 'book' },
   { id: 'vocabulary', label: 'Vocabulary', icon: 'dictionary' },
-  { id: 'solver', label: 'The Solver', icon: 'spark' },
   { id: 'calculator', label: 'Calculator', icon: 'calculator' },
   { id: 'tutor', label: 'Physics Tutor', icon: 'chat' },
   { id: 'agent', label: 'AI Performance', icon: 'agent' },
@@ -36,6 +34,7 @@ const FALLBACK_NAV_ITEMS = [
   { id: 'applied', label: 'The Lab', icon: 'bolt' },
   { id: 'chiplab', label: 'Chip Lab', icon: 'chip' },
   { id: 'circuitlab', label: 'Circuit Lab', icon: 'circuit' },
+  { id: 'builder', label: 'Circuit Builder', icon: 'circuit' },
   { id: 'practice', label: 'Practice', icon: 'spark' },
   { id: 'quizzes', label: 'Quizzes', icon: 'clipboard' },
   { id: 'progress', label: 'My progress', icon: 'chart' },
@@ -67,17 +66,6 @@ const FALLBACK_APPLIED_FIELDS = [
   { name: 'Semiconductor Devices', icon: '🔬', detail: 'Calculate carrier concentrations, diode currents, and transistor biasing.', example: 'Diode/transistor design', tone: 'mint' },
   { name: 'Electronic Design', icon: '📐', detail: 'Design simple amplifiers, switches, and voltage regulators.', example: 'Amplifier biasing', tone: 'lavender' },
 ]
-
-const SOLVER_EXAMPLES = {
-  "Ohm's Law": 'V = 12, R = 6',
-  Power: 'V = 12, I = 2',
-  'Series/Parallel': 'net = R1 || (R2 + R3), R1 = 10, R2 = 20, R3 = 30, V = 12',
-  'Drift Velocity': 'n = 8.5e28, A = 1e-6, I = 5',
-  'Carrier Concentration': 'Nd = 1e16, ni = 1.5e10',
-  'Diode Equation': 'I0 = 1e-12, V = 0.7, n = 1',
-  'BJT Gains': 'β = 100, IB = 20',
-  'JFET/MOSFET': 'IDSS = 8, VP = -4, VGS = -1',
-}
 
 const LazyMathDisplay = lazy(() => import('./MathDisplay.jsx').then((module) => ({ default: module.MathDisplay })))
 const LazyMathContent = lazy(() => import('./MathContent.jsx'))
@@ -168,7 +156,6 @@ function App() {
   const [quizAnswers, setQuizAnswers] = useState([])
   const [voiceMessage, setVoiceMessage] = useState('')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [solverMode, setSolverMode] = useState("Ohm's Law")
   const [solverResult, setSolverResult] = useState(null)
   const [solverError, setSolverError] = useState('')
   const [tutorContext, setTutorContext] = useState('')
@@ -297,7 +284,6 @@ function App() {
     const items = NAV_ITEMS.map((nav) => ({ kind: 'page', id: nav.id, title: nav.label, detail: 'Open the page', keywords: `${nav.id} navigate go` }))
     for (const s of SKILLS) {
       items.push({ kind: 'practice', name: s.name, title: `Practice ${s.name}`, detail: s.detail, keywords: 'practice problems skill learn' })
-      items.push({ kind: 'solver', name: s.name, title: `Solve with ${s.name}`, detail: s.detail, keywords: 'solver equation calculate compute' })
     }
     for (const q of QUIZ_TOPICS) items.push({ kind: 'quiz', name: q.name, skill: q.skill, title: `${q.name} quiz`, detail: `${q.questions} questions · ${q.time}`, keywords: 'quiz test check knowledge' })
     for (const f of APPLIED_FIELDS) items.push({ kind: 'field', name: f.name, title: `The Lab: ${f.name}`, detail: f.detail, keywords: 'lab applied scenario design' })
@@ -318,7 +304,7 @@ function App() {
     if (page === 'practice' && problem) parts.push(`practicing ${skill}: "${problem.prompt}"`)
     if (page === 'quizzes' && quiz) parts.push(`on question ${quizIndex + 1} of a ${skill} quiz`)
     if (page === 'applied') parts.push(`in the ${appliedField} lab field`)
-    if (page === 'solver') parts.push(`using the ${solverMode} solver`)
+    if (page === 'builder') parts.push('building a resistor network in the circuit builder')
     return `User is on ${parts.join('; ')}.`
   })()
 
@@ -371,7 +357,7 @@ function App() {
 
   function solveProblem(input) {
     try {
-      const result = solveMathInput(solverMode, input)
+      const result = solveMathInput('Series/Parallel', input)
       setSolverResult({ ...result, input })
       setSolverError('')
       saveAnswer(true, { skill: result.skill, prompt: 'Solved', expression: input, steps: result.steps }, 'solver')
@@ -507,12 +493,7 @@ function App() {
   function runSearchAction(item) {
     setSearchModalOpen(false)
     if (item.kind === 'page') setPage(item.id)
-    else if (item.kind === 'solver') {
-      setSolverMode(item.name)
-      setSolverResult(null)
-      setSolverError('')
-      setPage('solver')
-    } else if (item.kind === 'practice') {
+    else if (item.kind === 'practice') {
       startPractice(item.name)
       return
     } else if (item.kind === 'quiz') {
@@ -592,7 +573,7 @@ function App() {
           {page === 'overview' && <Dashboard onNavigate={navigate} onPractice={startPractice} progress={progress} accuracy={accuracy} level={level} streak={streak} skills={SKILLS} learnerName={profile.name} />}
           {page === 'coursebook' && <Suspense fallback={<div className="course-loading">Opening the coursebook…</div>}><LazyCoursebookPage onPractice={startPractice} onApplied={openAppliedField} onAgent={() => navigate('agent')} onAskTutor={openTutor} onOpenScratch={openScratchModal} /></Suspense>}
           {page === 'vocabulary' && <Suspense fallback={<div className="course-loading">Opening the vocabulary guide…</div>}><LazyVocabularyPage onPractice={startPractice} onApplied={openAppliedField} onAgent={() => navigate('agent')} onAskTutor={openTutor} onOpenScratch={openScratchModal} onInference={recordInference} speechRate={settings.speechRate} /></Suspense>}
-          {page === 'solver' && <ProblemSolverPage mode={solverMode} setMode={(mode) => { setSolverMode(mode); setSolverResult(null); setSolverError('') }} result={solverResult} error={solverError} onSolve={solveProblem} onAskTutor={openTutor} skills={SKILLS} speechRate={settings.speechRate} />}
+          {page === 'builder' && <CircuitBuilderPage result={solverResult} error={solverError} onSolve={solveProblem} onAskTutor={openTutor} speechRate={settings.speechRate} />}
           {page === 'calculator' && <CalculatorPage onAskTutor={openTutor} />}
           {page === 'tutor' && <OllamaTutorPage initialContext={tutorContext} returnPage={tutorReturnPage} onBack={() => setPage(tutorReturnPage)} onOpenScratch={openScratchModal} onInference={recordInference} copiedMessage={copiedMessage} copyError={copyError} onCopy={copyTutorResponse} />}
           {page === 'agent' && <Suspense fallback={<div className="agent-loading">Loading local agent tools…</div>}><LazyAgentPage inferenceHistory={inferenceHistory} onInference={recordInference} /></Suspense>}
@@ -617,7 +598,7 @@ function App() {
 }
 
 function pageLabel(page) {
-  return ({ overview: 'Overview', coursebook: 'Coursebook', vocabulary: 'Vocabulary', solver: 'The Solver', calculator: 'Calculator', tutor: 'Physics Tutor', agent: 'AI Performance', scratch: 'Scratch pad', applied: 'The Lab', practice: 'Practice', quizzes: 'Quizzes', progress: 'My progress' })[page] || 'Overview'
+  return ({ overview: 'Overview', coursebook: 'Coursebook', vocabulary: 'Vocabulary', builder: 'Circuit Builder', calculator: 'Calculator', tutor: 'Physics Tutor', agent: 'AI Performance', scratch: 'Scratch pad', applied: 'The Lab', practice: 'Practice', quizzes: 'Quizzes', progress: 'My progress' })[page] || 'Overview'
 }
 
 function MathDisplay(props) {
@@ -1097,93 +1078,38 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
   )
 }
 
-function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, skills, speechRate = 1 }) {
-  const [input, setInput] = useState('')
-  const [wordProblem, setWordProblem] = useState('')
-  const [analysis, setAnalysis] = useState(null)
-  const [extracting, setExtracting] = useState(false)
-  const [extractStatus, setExtractStatus] = useState('')
-  const [extractNote, setExtractNote] = useState('')
-  const [analyzerImage, setAnalyzerImage] = useState('')
-  const [builderOpen, setBuilderOpen] = useState(false)
-  const [solverModels, setSolverModels] = useState([])
-  const [solverModel, setSolverModel] = useState(() => localStorage.getItem('ohmiwatt-solver-model') || '')
-  const analyzerFileRef = useRef(null)
-  const extractAbortRef = useRef(null)
-  useEffect(() => () => extractAbortRef.current?.abort(), [])
-  const example = SOLVER_EXAMPLES[mode] || 'V = 12, R = 6'
+function CircuitBuilderPage({ result, error, onSolve, onAskTutor, speechRate = 1 }) {
+  const [extractModels, setExtractModels] = useState([])
+  const [extractModel, setExtractModel] = useState(() => localStorage.getItem('ohmiwatt-solver-model') || '')
   useEffect(() => {
     let cancelled = false
-    checkOllama().then((status) => { if (!cancelled) setSolverModels(status.connected ? status.models : []) }).catch(() => {})
+    checkOllama().then((status) => { if (!cancelled) setExtractModels(status.connected ? status.models : []) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
   useEffect(() => {
-    if (solverModel) localStorage.setItem('ohmiwatt-solver-model', solverModel)
+    if (extractModel) localStorage.setItem('ohmiwatt-solver-model', extractModel)
     else localStorage.removeItem('ohmiwatt-solver-model')
-  }, [solverModel])
-  function analyze() {
-    setAnalysis(classifyProblem(wordProblem))
-  }
-  function applyAnalysis(domain) {
-    setMode(domain)
-    setInput(analysis?.best?.mode === domain && analysis.suggestion ? analysis.suggestion.input : SOLVER_EXAMPLES[domain] || '')
-  }
-  async function attachAnalyzerImage(fileList) {
-    const file = [...(fileList || [])].find((item) => item.type.startsWith('image/'))
-    if (!file) return
-    try {
-      setAnalyzerImage(await readImageFile(file))
-    } catch {
-      setExtractNote('Could not read that image — try a PNG or JPEG file.')
-    }
-  }
-  function pasteAnalyzerImage(event) {
-    const files = [...(event.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'))
-    if (!files.length) return
-    attachAnalyzerImage(files)
-  }
-  async function extractWithModel() {
-    const target = analysis?.best?.mode || (analyzerImage ? 'auto' : mode)
-    setExtracting(true)
-    setExtractNote('')
-    try {
-      const status = await checkOllama()
-      if (!status.connected) throw new Error('Ollama is not connected — start it and try again.')
-      const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
-      const manual = solverModel && status.models.find((item) => item.name === solverModel)
-      const chosen = manual?.name || (analyzerImage
-        ? (status.models.find((item) => item.name === saved && item.vision)?.name
-          || status.models.find((item) => item.vision)?.name
-          || '')
-        : preferredTutorModel(status.models, saved))
-      if (!chosen) throw new Error(analyzerImage ? 'A diagram is attached but no vision-capable model is installed — pull one like qwen3-vl or llava, or remove the image.' : 'No local model is installed to extract variables.')
-      if (analyzerImage && manual && !manual.vision) throw new Error(`${manual.name} cannot read images — the diagram would be ignored. Pick a model marked · vision or remove the diagram.`)
-      setExtractStatus(`${chosen} is ${analyzerImage ? 'reading the attached screenshot' : 'extracting the variables'} — vision models can take a minute…`)
-      const controller = new AbortController()
-      extractAbortRef.current = controller
-      const result = await extractSolverInput({
-        model: chosen,
-        problem: wordProblem.trim() || 'The attached screenshot shows a physics problem — read the diagram, the question text, and the numbers. Ignore the answer choices.',
-        mode: target,
-        image: analyzerImage ? analyzerImage.split(',')[1] : undefined,
-        signal: controller.signal,
-      })
-      const resolvedMode = skills.some((item) => item.name === result.topic) ? result.topic : (target === 'auto' ? mode : target)
-      setMode(resolvedMode)
-      setInput(result.extraction)
-      try {
-        solveMathInput(resolvedMode, result.extraction)
-        setExtractNote(`Extracted with ${chosen} into the ${resolvedMode} format${target === 'auto' && result.topic ? ' (topic detected from the screenshot)' : ''} — check the values, then solve.`)
-      } catch {
-        setExtractNote(`${chosen} produced a line the solver can't fully parse — edit it below, then solve.`)
-      }
-    } catch (extractError) {
-      setExtractNote(extractError.name === 'AbortError' ? 'Stopped — nothing was extracted.' : extractError.message)
-    } finally {
-      extractAbortRef.current = null
-      setExtracting(false)
-      setExtractStatus('')
-    }
+  }, [extractModel])
+  async function readDiagram(file, onStatus, signal) {
+    const dataUrl = await readImageFile(file)
+    const status = await checkOllama()
+    if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
+    const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
+    const manual = extractModel && status.models.find((item) => item.name === extractModel)
+    if (manual && !manual.vision) throw new Error(`${manual.name} cannot read images — pick a model marked · vision in the extraction model list.`)
+    const chosen = manual?.name || status.models.find((item) => item.name === saved && item.vision)?.name
+      || status.models.find((item) => item.vision)?.name
+      || ''
+    if (!chosen) throw new Error('No vision-capable model is installed — pull one like qwen3-vl or llava to read diagram images.')
+    onStatus?.(`${chosen} is reading the diagram — vision models can take a minute…`)
+    const extractResult = await extractSolverInput({
+      model: chosen,
+      problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
+      mode: 'Series/Parallel',
+      image: dataUrl.split(',')[1],
+      signal,
+    })
+    return extractResult.extraction
   }
   function readSteps() {
     if (!result || !('speechSynthesis' in window)) return
@@ -1193,86 +1119,29 @@ function ProblemSolverPage({ mode, setMode, result, error, onSolve, onAskTutor, 
     window.speechSynthesis.speak(utterance)
   }
   return (
-    <div className="solver-page">
-      <div className="page-title-row"><div><p className="eyebrow">A TOOL FOR THINKING</p><h1>The Solver <em>lab.</em></h1><p className="page-description">Choose a physics topic, type your problem, then work through it step by step.</p></div><span className="level-chip"><Icon name="bolt" size={15} /> Works offline</span></div>
-      <div className="solver-layout">
-        <section className="solver-card">
-          <div className="solver-heading"><span className="solver-icon">Ω</span><div><p className="eyebrow">YOUR PERSONAL PHYSICS HELPER</p><h2>What are you working on?</h2></div></div>
-          <section className="solver-analyzer">
-            <label className="solver-label" htmlFor="solver-word-problem">Paste a word problem — identify the physics first</label>
-            <div className="solver-analyzer-row">
-              <textarea id="solver-word-problem" value={wordProblem} onChange={(event) => { setWordProblem(event.target.value); setAnalysis(null) }} onPaste={pasteAnalyzerImage} rows={3} maxLength={3000} placeholder="e.g. A 12 V battery is connected across a 6 Ω resistor. Find the current through it. You can also paste a screenshot of the problem." />
-              <button className="button button-subtle" type="button" onClick={analyze} disabled={wordProblem.trim().length < 8}>Identify <Icon name="arrow" size={14} /></button>
-            </div>
-            {analyzerImage && <div className="solver-analyzer-image"><img src={analyzerImage} alt="Problem diagram to send to the extraction model" /><button type="button" onClick={() => setAnalyzerImage('')} aria-label="Remove attached diagram">×</button><span>A full problem screenshot works too — the vision model reads the diagram, question, and detects the topic.</span></div>}
-            <input ref={analyzerFileRef} type="file" accept="image/*" hidden onChange={(event) => { attachAnalyzerImage(event.target.files); event.target.value = '' }} />
-            <div className="solver-analyzer-actions">
-              <button className="button button-subtle" type="button" onClick={extractWithModel} disabled={(wordProblem.trim().length < 8 && !analyzerImage) || extracting}>{extracting ? 'Extracting…' : 'Extract with local model'}</button>
-              <button className="button button-subtle" type="button" onClick={() => analyzerFileRef.current?.click()} title="Attach a screenshot of the whole problem — question, diagram, and answer choices. A vision model detects the topic and reads the values."><Icon name="image" size={14} /> Attach diagram</button>
-              {solverModels.length > 0 && <select className="solver-model-picker" value={solverModel} onChange={(event) => setSolverModel(event.target.value)} disabled={extracting} aria-label="Choose the extraction model" title="Which local model reads the problem — Auto picks the saved tutor model, or a vision model when a diagram is attached"><option value="">Auto model</option>{solverModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>)}</select>}
-              <span className="solver-analyzer-hint">The model only reads the problem (or a full screenshot of it) and writes solver variables — the lab still does the math.</span>
-            </div>
-            {extracting && <p className="solver-inference-status" role="status"><span className="solver-inference-dot" aria-hidden="true" />{extractStatus || 'Contacting the local model…'}<button className="button button-subtle solver-stop" type="button" onClick={() => extractAbortRef.current?.abort()}>Stop</button></p>}
-            <button className="button button-subtle solver-builder-toggle" type="button" onClick={() => setBuilderOpen((open) => !open)} aria-expanded={builderOpen}>{builderOpen ? 'Hide circuit builder' : 'Or build the circuit yourself'} <Icon name="arrow" size={13} /></button>
-            {builderOpen && <CircuitBuilder
-              onApply={(line) => { setMode('Series/Parallel'); setInput(line); setExtractNote('Circuit builder wrote the solver line — check it, then solve.') }}
-              onExtractImage={async (file, onStatus, signal) => {
-                const dataUrl = await readImageFile(file)
-                const status = await checkOllama()
-                if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
-                const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
-                const manual = solverModel && status.models.find((item) => item.name === solverModel)
-                if (manual && !manual.vision) throw new Error(`${manual.name} cannot read images — pick a model marked · vision in the extraction model list.`)
-                const chosen = manual?.name || status.models.find((item) => item.name === saved && item.vision)?.name
-                  || status.models.find((item) => item.vision)?.name
-                  || ''
-                if (!chosen) throw new Error('No vision-capable model is installed — pull one like qwen3-vl or llava to read diagram images.')
-                onStatus?.(`${chosen} is reading the diagram — vision models can take a minute…`)
-                const result = await extractSolverInput({
-                  model: chosen,
-                  problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
-                  mode: 'Series/Parallel',
-                  image: dataUrl.split(',')[1],
-                  signal,
-                })
-                return result.extraction
-              }}
-            />}
-            {extractNote && <p className="solver-analysis-note" role="status">{extractNote}</p>}
-            {analysis && (analysis.best ? (
-              <div className="solver-analysis" aria-live="polite">
-                <div className="solver-analysis-head">
-                  <span className={`solver-analysis-chip ${analysis.confidence}`}>{analysis.confidence === 'strong' ? 'Strong match' : 'Likely match'}</span>
-                  <strong>{analysis.best.mode}</strong>
-                  {analysis.matches.length > 1 && <span className="solver-analysis-alt">also possible: {analysis.matches.slice(1).map((m) => <button key={m.mode} type="button" onClick={() => applyAnalysis(m.mode)}>{m.mode}</button>)}</span>}
-                </div>
-                <ul className="solver-principles">{analysis.best.principles.map((principle) => <li key={principle}>{principle}</li>)}</ul>
-                <div className="solver-formulas">{analysis.best.formulas.map((formula) => <MathDisplay key={formula} latex={formula} displayMode />)}</div>
-                {analysis.givens.length > 0 && <div className="solver-givens"><span className="solver-givens-label">EXTRACTED GIVENS</span>{analysis.givens.map((given, index) => <span className="solver-given" key={index} title={given.raw}>{given.sym} = {given.value}</span>)}</div>}
-                <button className="button button-primary solver-apply" type="button" onClick={() => applyAnalysis(analysis.best.mode)}>
-                  {analysis.suggestion ? 'Use this topic & values' : 'Use this topic'} <Icon name="arrow" size={14} />
-                </button>
-                {!analysis.suggestion && <p className="solver-analysis-note">No complete variable set found — the example format is loaded; fill in your values.</p>}
-              </div>
-            ) : (
-              <div className="solver-analysis solver-analysis-none" aria-live="polite">No confident match — pick a topic below, or rephrase the problem with more physics terms.</div>
-            ))}
-          </section>
-          <div className="solver-modes" role="group" aria-label="Physics topic">{skills.map((item) => <button key={item.name} className={`solver-mode ${mode === item.name ? 'active' : ''}`} onClick={() => setMode(item.name)} aria-pressed={mode === item.name}><span className={`topic-symbol ${item.tone}`}>{item.icon}</span>{item.name}</button>)}</div>
-          <form onSubmit={(event) => { event.preventDefault(); onSolve(input) }}>
-            <label className="solver-label" htmlFor="physics-problem">Your problem</label>
-            <div className="solver-input-row"><input id="physics-problem" value={input} onChange={(event) => setInput(event.target.value)} placeholder={example} autoComplete="off" /><button className="button button-primary" type="submit" disabled={!input.trim()}>Solve it <Icon name="arrow" size={16} /></button></div>
-            <p className="solver-example">Try an example: <button type="button" onClick={() => setInput(example)}>{example}</button></p>
-          </form>
-          {error && <p className="solver-error" role="alert">{error}</p>}
-          {result ? <section className="solver-result" aria-live="polite"><div className="result-top"><span className="result-check"><Icon name="check" size={15} /></span><span className="eyebrow">LET’S BREAK IT DOWN</span><button className="text-link" onClick={readSteps}><Icon name="volume" size={15} /> Read it aloud</button></div><div className="result-answer">{result.answer}</div><ol className="solver-steps">{result.steps.map((step) => <li key={step}><MathContent className="solver-step-content" content={step} /></li>)}</ol><button className="button button-subtle tutor-context-button" onClick={() => onAskTutor(`Problem: ${result.input}\nMy current result: ${result.answer}\nMy working: ${result.steps.join(' ')}`)}><Icon name="chat" size={15} /> Ask your local tutor about this</button></section> : <div className="solver-empty"><span className="empty-icon">Ω</span><p>Your explanation will show up here.</p><span>We’ll take it one step at a time.</span></div>}
-          <p className="solver-privacy"><Icon name="lock" size={13} /> Your problem and progress stay on this device.</p>
+    <div className="solver-page builder-page">
+      <div className="page-title-row"><div><p className="eyebrow">A TOOL FOR THINKING</p><h1>The Circuit <em>builder.</em></h1><p className="page-description">Assemble a resistor network on a live schematic — or import a photo of one — then let the lab work out the equivalent circuit.</p></div><span className="level-chip"><Icon name="bolt" size={15} /> Works offline</span></div>
+      <div className="builder-layout">
+        <section className="solver-card builder-card">
+          <div className="solver-heading"><span className="solver-icon">∥</span><div><p className="eyebrow">YOUR CIRCUIT, YOUR RULES</p><h2>Draw the network</h2></div>
+            {extractModels.length > 0 && <label className="builder-model-field"><small>DIAGRAM-READING MODEL</small><select className="solver-model-picker" value={extractModel} onChange={(event) => setExtractModel(event.target.value)} aria-label="Choose the diagram-reading model" title="Which local vision model reads an imported picture — Auto picks the saved tutor model, or the first vision model"><option value="">Auto model</option>{extractModels.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>)}</select></label>}
+          </div>
+          <CircuitBuilder onApply={onSolve} onExtractImage={readDiagram} />
         </section>
-        <aside className="solver-aside"><section className="coach-card"><span className="coach-orb">✳</span><p className="eyebrow">A NOTE FROM YOUR STUDY BUDDY</p><h2>Answers are nice.<br />Understanding is better.</h2><p>Use the steps as a guide, then try explaining the idea in your own words. That’s when it really sticks.</p></section><section className="solver-support"><p className="eyebrow">WHAT I CAN HELP WITH</p><div><span>Ω</span><p><strong>Circuits</strong><small>Ohm’s law, power, series & parallel resistance</small></p></div><div><span>n,p</span><p><strong>Semiconductors</strong><small>Drift velocity, carriers, diode equation</small></p></div><div><span>β</span><p><strong>Transistors</strong><small>BJT gains, JFET & MOSFET bias current</small></p></div></section><section className="offline-note"><Icon name="bolt" size={16} /><span>No internet needed. No data leaves your device.</span></section></aside>
+        <aside className="solver-aside builder-aside">
+          {error && <p className="solver-error" role="alert">{error}</p>}
+          {result ? <section className="solver-result" aria-live="polite"><div className="result-top"><span className="result-check"><Icon name="check" size={15} /></span><span className="eyebrow">LET’S BREAK IT DOWN</span><button className="text-link" onClick={readSteps}><Icon name="volume" size={15} /> Read it aloud</button></div><div className="result-answer">{result.answer}</div><ol className="solver-steps">{result.steps.map((step) => <li key={step}><MathContent className="solver-step-content" content={step} /></li>)}</ol><button className="button button-subtle tutor-context-button" onClick={() => onAskTutor(`Problem: ${result.input}
+My current result: ${result.answer}
+My working: ${result.steps.join(' ')}`)}><Icon name="chat" size={15} /> Ask your local tutor about this</button></section> : <div className="solver-empty"><span className="empty-icon">∥</span><p>Your equivalent circuit will show up here.</p><span>Build a network, then press Solve this circuit.</span></div>}
+          <section className="solver-support"><p className="eyebrow">WHAT THE BUILDER READS</p><div><span>+</span><p><strong>Series</strong><small>Resistors end-to-end on the same branch</small></p></div><div><span>∥</span><p><strong>Parallel</strong><small>Branches sharing the same two nodes</small></p></div><div><span>ε</span><p><strong>Supply</strong><small>Voltage, total current, or a power reference</small></p></div></section>
+          <p className="solver-privacy"><Icon name="lock" size={13} /> Your circuit and progress stay on this device.</p>
+        </aside>
       </div>
     </div>
   )
 }
+
+
 
 function PracticePage({ skill, records, setSkill, problem, selected, setSelected, feedback, onSubmit, onNext, onVoice, voiceMessage, level, onAskTutor, skills }) {
   const skillProgress = useMemo(() => getSkillProgress(records, skill), [records, skill])

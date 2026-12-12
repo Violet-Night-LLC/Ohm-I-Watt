@@ -147,8 +147,8 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
     <section className="circuit-builder">
       <div className="cb-head">
         <p className="eyebrow">BUILD THE CIRCUIT</p>
-        <h3>Piece the diagram together instead</h3>
-        <p>Pick the outer loop type, then add resistors or nested sections with the buttons on each part. The solver line writes itself — no model guesses your topology.</p>
+        <h3>Piece the network together</h3>
+        <p>Pick the outer loop type, then add resistors or nested sections with the buttons on each part. The schematic and solver line write themselves as you go.</p>
       </div>
       <div className="cb-import">
         <input ref={imageRef} type="file" accept="image/*" hidden onChange={(event) => { importImage(event.target.files); event.target.value = '' }} />
@@ -184,7 +184,7 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
       </div>
       <div className="cb-footer">
         <code className="cb-line" aria-live="polite">{line || 'Add at least two resistors to build the solver line.'}</code>
-        <button className="button button-primary" type="button" disabled={!line} onClick={() => onApply(line)}>Load into solver</button>
+        <button className="button button-primary" type="button" disabled={!line} onClick={() => onApply(line)}>Solve this circuit</button>
       </div>
       {collectLeaves(tree).length < 2 && <p className="cb-note">Two or more resistors are needed — a lone resistor is just Ohm's Law.</p>}
     </section>

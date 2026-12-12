@@ -228,3 +228,11 @@ h1,h2,p{margin-top:0}
 @media(max-width:560px){.profile-modal-grid{grid-template-columns:1fr}}
 .solver-stop{margin-left:auto;min-height:22px;padding:0 9px;font-size:8px;color:#9a5a4a;border-color:#e3c9bf}
 .solver-stop:hover{border-color:#c96a5b;color:#c96a5b}
+.builder-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.builder-card{overflow:hidden}
+.builder-aside{display:grid;gap:11px}
+.builder-model-field{display:grid;gap:4px;margin-left:auto;min-width:170px}
+.builder-model-field small{color:#a2a39a;font:8px var(--mono);letter-spacing:.7px}
+.builder-page .circuit-builder{border:0;padding:0;background:transparent}
+.builder-page .circuit-builder svg{max-width:100%;height:auto}
+@media(max-width:900px){.builder-layout{grid-template-columns:1fr}}
