@@ -30,12 +30,51 @@ export async function getOllamaMetrics() {
   return readJsonResponse(response, 'The Ollama metrics endpoint')
 }
 
+export async function getProviders() {
+  const response = await fetch('/api/providers', {
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  })
+  return readJsonResponse(response, 'The providers endpoint')
+}
+
+export async function saveProvider(provider) {
+  const response = await fetch('/api/providers', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify(provider),
+    signal: AbortSignal.timeout(15000),
+  })
+  return readJsonResponse(response, 'The providers endpoint')
+}
+
+export async function removeProvider(id) {
+  const response = await fetch(`/api/providers/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  })
+  return readJsonResponse(response, 'The providers endpoint')
+}
+
+export async function testProvider({ baseUrl, apiKey }) {
+  const response = await fetch('/api/providers/test', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
+    body: JSON.stringify({ baseUrl, apiKey }),
+    signal: AbortSignal.timeout(20000),
+  })
+  return readJsonResponse(response, 'The providers endpoint')
+}
+
 export function combineAgentRuntime(health, telemetry) {
   const installedModels = Array.isArray(health?.models) ? health.models : []
   const telemetryAvailable = health?.connected === true && telemetry?.connected === true
+  const hasRemote = installedModels.some((model) => model.remote === true)
   const runningModels = telemetryAvailable && Array.isArray(telemetry.runningModels) ? telemetry.runningModels : []
   return {
-    connected: health?.connected === true,
+    connected: health?.connected === true || hasRemote,
+    localConnected: health?.connected === true,
     telemetryAvailable,
     version: telemetryAvailable ? telemetry.version || 'Unknown' : null,
     installedModels,

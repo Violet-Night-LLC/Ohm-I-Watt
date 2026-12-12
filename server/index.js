@@ -4,6 +4,19 @@ import { existsSync } from 'node:fs'
 import { GRAPH_OUTPUT_GUIDANCE } from '../src/chartSpec.js'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  loadProviders,
+  saveProviders,
+  publicProvider,
+  slugifyProviderId,
+  validateBaseUrl,
+  splitRemoteModel,
+  remoteModelDescriptors,
+  openAiChatPayload,
+  requestChatCompletions,
+  normalizeChatResult,
+  parseOpenAiStreamLine,
+} from './providers.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const appUrl = new URL(process.env.OLLAMA_URL || 'http://127.0.0.1:11434')
@@ -29,6 +42,29 @@ async function requestOllama(endpoint, options = {}, timeout = 3000) {
   const timeoutSignal = AbortSignal.timeout(timeout)
   const signal = requestSignal ? AbortSignal.any([requestSignal, timeoutSignal]) : timeoutSignal
   return fetch(`${ollamaBase}${endpoint}`, { ...requestOptions, signal })
+}
+
+// One upstream chat call — model names prefixed with a configured provider id
+// ("openai:gpt-4o") go to that OpenAI-compatible endpoint; everything else
+// stays on local Ollama. Returns { kind, label, response }.
+async function chatUpstream(model, body, { signal, timeout }) {
+  const remote = splitRemoteModel(model)
+  if (remote) {
+    const { provider, modelId } = remote
+    const response = await requestChatCompletions(
+      provider,
+      openAiChatPayload({ modelId, messages: body.messages, stream: body.stream, options: body.options }),
+      { signal, timeout },
+    )
+    return { kind: 'openai', label: provider.name, response }
+  }
+  const response = await requestOllama('/api/chat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    ...(signal ? { signal } : {}),
+    body: JSON.stringify(body),
+  }, timeout)
+  return { kind: 'ollama', label: 'Ollama', response }
 }
 
 const EXTRACTION_SPECS = {
@@ -144,10 +180,63 @@ export function createApp() {
   app.use(express.json({ limit: '20mb' }))
 
   app.get('/api/ollama/status', async (_request, response) => {
+    const remote = remoteModelDescriptors(loadProviders())
     try {
-      response.json({ connected: true, models: await listModels() })
+      response.json({ connected: true, models: [...await listModels(), ...remote], remoteCount: remote.length })
     } catch {
-      response.json({ connected: false, models: [] })
+      // Ollama may be down while cloud providers are still usable.
+      response.json({ connected: false, models: remote, remoteCount: remote.length })
+    }
+  })
+
+  app.get('/api/providers', (_request, response) => {
+    response.json({ providers: loadProviders().map(publicProvider) })
+  })
+
+  app.post('/api/providers', (request, response) => {
+    const { id, name, baseUrl, apiKey, models } = request.body || {}
+    const cleanUrl = validateBaseUrl(baseUrl)
+    if (!cleanUrl) return response.status(400).json({ error: 'Base URL must be https:// (http is allowed only for localhost relays).' })
+    if (!Array.isArray(models) || !models.length || models.length > 40) return response.status(400).json({ error: 'List 1–40 models.' })
+    const cleanModels = []
+    for (const entry of models) {
+      const modelId = typeof entry === 'string' ? entry : entry?.id
+      if (typeof modelId !== 'string' || !modelId.trim() || modelId.length > 100) return response.status(400).json({ error: 'Every model needs an id under 100 characters.' })
+      cleanModels.push({ id: modelId.trim(), vision: entry?.vision === true })
+    }
+    const providers = loadProviders()
+    const providerId = typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,30}$/.test(id) ? id : slugifyProviderId(name || 'provider')
+    const existing = providers.find((entry) => entry.id === providerId)
+    // Saving with an empty key keeps the previously stored one.
+    const key = typeof apiKey === 'string' && apiKey.trim() ? apiKey.trim().slice(0, 300) : existing?.apiKey
+    if (!key) return response.status(400).json({ error: 'An API key is required.' })
+    const record = { id: providerId, name: String(name || providerId).trim().slice(0, 40) || providerId, baseUrl: cleanUrl, apiKey: key, models: cleanModels }
+    const next = existing ? providers.map((entry) => (entry.id === providerId ? record : entry)) : [...providers, record]
+    saveProviders(next)
+    return response.json({ providers: next.map(publicProvider) })
+  })
+
+  app.delete('/api/providers/:id', (request, response) => {
+    const next = loadProviders().filter((entry) => entry.id !== request.params.id)
+    saveProviders(next)
+    response.json({ providers: next.map(publicProvider) })
+  })
+
+  app.post('/api/providers/test', async (request, response) => {
+    const { baseUrl, apiKey } = request.body || {}
+    const cleanUrl = validateBaseUrl(baseUrl)
+    if (!cleanUrl) return response.status(400).json({ error: 'Base URL must be https:// (http is allowed only for localhost relays).' })
+    try {
+      const upstream = await fetch(`${cleanUrl}/models`, {
+        headers: apiKey ? { authorization: `Bearer ${String(apiKey).slice(0, 300)}` } : {},
+        signal: AbortSignal.timeout(15000),
+      })
+      if (!upstream.ok) return response.json({ ok: false, error: `The endpoint answered HTTP ${upstream.status} — check the key and base URL.` })
+      const payload = await upstream.json()
+      const ids = (Array.isArray(payload?.data) ? payload.data : []).map((entry) => entry?.id).filter(Boolean).slice(0, 60)
+      return response.json({ ok: true, modelCount: ids.length, models: ids })
+    } catch {
+      return response.json({ ok: false, error: 'Could not reach that endpoint — check the base URL and your network.' })
     }
   })
 
@@ -192,17 +281,17 @@ export function createApp() {
     if (validationError) return response.status(400).json({ error: validationError })
     const tutorMessages = buildTutorMessages(messages, context)
 
+    const remote = splitRemoteModel(model)
+    const label = remote ? remote.provider.name : 'Ollama'
     try {
-      const ollamaResponse = await requestOllama('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model, messages: tutorMessages, stream: false, options: { temperature: 0.25 } }),
-      }, 120000)
-      if (!ollamaResponse.ok) return response.status(502).json({ error: 'Ollama could not complete that tutoring request.' })
-      const result = await ollamaResponse.json()
+      const started = performance.now()
+      const upstream = await chatUpstream(model, { model: remote?.modelId || model, messages: tutorMessages, stream: false, options: { temperature: 0.25 } }, { timeout: 120000 })
+      if (!upstream.response.ok) return response.status(502).json({ error: `${label} could not complete that tutoring request (HTTP ${upstream.response.status}).` })
+      const payload = await upstream.response.json()
+      const result = upstream.kind === 'openai' ? normalizeChatResult(payload, (performance.now() - started) * 1e6) : payload
       const content = result.message?.content
       if (typeof content !== 'string' || !content.trim()) {
-        return response.status(502).json({ error: 'Ollama returned an empty tutoring response.' })
+        return response.status(502).json({ error: `${label} returned an empty tutoring response.` })
       }
       return response.json({
         message: content.trim(),
@@ -213,8 +302,8 @@ export function createApp() {
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
       return response.status(timedOut ? 504 : 503).json({
         error: timedOut
-          ? 'Ollama took too long to respond. Try a smaller model or ask a shorter question.'
-          : 'Ollama is not reachable. Start Ollama locally, then check the connection again.',
+          ? `${label} took too long to respond. Try a smaller model or ask a shorter question.`
+          : `${label} is not reachable. Check the connection, then try again.`,
       })
     }
   })
@@ -226,28 +315,27 @@ export function createApp() {
     if (image !== undefined && (typeof image !== 'string' || image.length > 5500000 || /[^A-Za-z0-9+/=]/.test(image))) return response.status(400).json({ error: 'The attached image must be a base64 image under about 4 MB.' })
     const spec = mode === 'auto' ? AUTO_EXTRACTION_SPEC : EXTRACTION_SPECS[mode]
     if (!spec) return response.status(400).json({ error: 'Choose a supported solver topic.' })
+    const remote = splitRemoteModel(model)
+    const label = remote ? remote.provider.name : 'Ollama'
     try {
       const clientAbort = new AbortController()
       response.on('close', () => { if (!response.writableFinished) clientAbort.abort() })
-      const ollamaResponse = await requestOllama('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        signal: clientAbort.signal,
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).${image ? ' An attached circuit diagram defines the topology — read which elements are in series and which are in parallel and write the net = expression FIRST, before any values.' : ''}\nFollow this example exactly:\n${spec.example}` },
-            { role: 'user', content: problem.trim(), ...(image ? { images: [image] } : {}) },
-          ],
-          stream: false,
-          // Thinking-capable vision models spend tokens reasoning in a separate
-          // field before writing content — give them headroom, and fall back to
-          // parsing the reasoning if the answer was cut off.
-          options: { temperature: 0.15, num_predict: image ? 900 : 120 },
-        }),
-      }, image ? 150000 : 90000)
-      if (!ollamaResponse.ok) return response.status(502).json({ error: `Ollama could not complete the extraction (HTTP ${ollamaResponse.status}) — check the model name.` })
-      const result = await ollamaResponse.json()
+      const started = performance.now()
+      const upstream = await chatUpstream(model, {
+        model,
+        messages: [
+          { role: 'system', content: `You convert physics word problems into solver input lines. Reply with ONLY the solver input line — no sentences, no units spelled out, no markdown, no explanation. Do NOT solve the problem; only list the given variables.\nFormat for this topic: ${spec.spec}\nNumbers in scientific notation use the e form (e.g. 8.5e28). If a quantity is given in terms of another variable, write the expression (e.g. R2 = 2*R1).${image ? ' An attached circuit diagram defines the topology — read which elements are in series and which are in parallel and write the net = expression FIRST, before any values.' : ''}\nFollow this example exactly:\n${spec.example}` },
+          { role: 'user', content: problem.trim(), ...(image ? { images: [image] } : {}) },
+        ],
+        stream: false,
+        // Thinking-capable vision models spend tokens reasoning in a separate
+        // field before writing content — give them headroom, and fall back to
+        // parsing the reasoning if the answer was cut off.
+        options: { temperature: 0.15, num_predict: image ? 900 : 120 },
+      }, { signal: clientAbort.signal, timeout: image ? 150000 : 90000 })
+      if (!upstream.response.ok) return response.status(502).json({ error: `${label} could not complete the extraction (HTTP ${upstream.response.status}) — check the model name.` })
+      const payload = await upstream.response.json()
+      const result = upstream.kind === 'openai' ? normalizeChatResult(payload, (performance.now() - started) * 1e6) : payload
       const raw = String(result.message?.content || '').trim() || String(result.message?.thinking || '')
       const cleaned = raw.replace(/```[a-z]*/gi, '\n').replace(/[`*_]/g, '')
       const tidyPart = (part) => {
@@ -329,7 +417,7 @@ export function createApp() {
       return response.json({ extraction: extraction.slice(0, 300), ...(topic ? { topic } : {}), model, metrics: getInferenceMetrics(result) })
     } catch (error) {
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
-      return response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The model took too long to extract variables.' : 'The local agent could not reach Ollama for extraction.' })
+      return response.status(timedOut ? 504 : 503).json({ error: timedOut ? 'The model took too long to extract variables.' : `The local agent could not reach ${label} for extraction.` })
     }
   })
 
@@ -348,20 +436,19 @@ export function createApp() {
       }
     })
 
+    const remote = splitRemoteModel(model)
+    const label = remote ? remote.provider.name : 'Ollama'
+    const started = performance.now()
     try {
-      const ollamaResponse = await requestOllama('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          messages: buildTutorMessages(messages, context, walkthrough),
-          stream: true,
-          options: { temperature: 0.25 },
-        }),
-        signal: abortController.signal,
-      }, 120000)
-      if (!ollamaResponse.ok) return response.status(502).json({ error: 'Ollama could not complete that agent request.' })
-      if (!ollamaResponse.body) return response.status(502).json({ error: 'Ollama did not provide a streaming response.' })
+      const upstream = await chatUpstream(model, {
+        model,
+        messages: buildTutorMessages(messages, context, walkthrough),
+        stream: true,
+        options: { temperature: 0.25 },
+      }, { signal: abortController.signal, timeout: 120000 })
+      const ollamaResponse = upstream.response
+      if (!ollamaResponse.ok) return response.status(502).json({ error: `${label} could not complete that agent request.` })
+      if (!ollamaResponse.body) return response.status(502).json({ error: `${label} did not provide a streaming response.` })
 
       response.status(200).set({
         'content-type': 'text/event-stream; charset=utf-8',
@@ -373,6 +460,7 @@ export function createApp() {
 
       let answer = ''
       let finalResult = {}
+      let remoteUsage = null
       let buffer = ''
       const decoder = new TextDecoder()
       const reader = ollamaResponse.body.getReader()
@@ -381,12 +469,14 @@ export function createApp() {
       }
       const readLine = (line) => {
         if (!line.trim()) return
-        const packet = JSON.parse(line)
+        const packet = upstream.kind === 'openai' ? parseOpenAiStreamLine(line) : JSON.parse(line)
+        if (!packet) return
         const content = packet.message?.content
         if (typeof content === 'string' && content) {
           answer += content
           sendEvent({ type: 'token', content })
         }
+        if (packet.usage) remoteUsage = packet.usage
         if (packet.done) finalResult = packet
       }
 
@@ -400,15 +490,17 @@ export function createApp() {
         if (done) break
       }
       if (buffer.trim()) readLine(buffer)
-      if (!answer.trim()) throw new Error('Ollama returned an empty agent response.')
-      sendEvent({ type: 'done', model, message: answer.trim(), metrics: getInferenceMetrics(finalResult) })
+      if (!answer.trim()) throw new Error(`${label} returned an empty agent response.`)
+      const elapsedNs = (performance.now() - started) * 1e6
+      const metricsResult = upstream.kind === 'openai' ? normalizeChatResult({ usage: remoteUsage }, elapsedNs) : finalResult
+      sendEvent({ type: 'done', model, message: answer.trim(), metrics: getInferenceMetrics(metricsResult) })
       response.end()
     } catch (error) {
       if (clientDisconnected) return
       const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError'
       const message = timedOut
-        ? 'Ollama took too long to stream the agent walkthrough. Try a smaller model or a shorter prompt.'
-        : 'The local agent could not read Ollama’s streamed response. Check the model connection and retry.'
+        ? `${label} took too long to stream the agent walkthrough. Try a smaller model or a shorter prompt.`
+        : `The local agent could not read ${label}’s streamed response. Check the model connection and retry.`
       if (response.headersSent) {
         response.write(`data: ${JSON.stringify({ type: 'error', error: message })}\n\n`)
         response.end()

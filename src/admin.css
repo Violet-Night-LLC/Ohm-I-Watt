@@ -158,3 +158,16 @@ html.reduce-motion *::after {
 .admin-profile-swatch{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .admin-profile-swatch.selected{border-color:#76B900}
 .admin-vision-list{color:#76B900;margin-top:6px;line-height:1.5}
+
+/* Cloud providers */
+.admin-provider-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.admin-provider-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;background:#0D0D0D;border:1px solid #2A2A2A;border-radius:8px}
+.admin-provider-info{display:grid;gap:3px;min-width:0}
+.admin-provider-info strong{color:#FFF;font-size:11px}
+.admin-provider-info small{color:#888;font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-provider-actions{display:flex;gap:6px;flex-shrink:0}
+.admin-provider-form{display:grid;gap:9px;margin-top:10px;padding:10px;border:1px dashed #333;border-radius:8px}
+.admin-provider-grid{display:grid;grid-template-columns:1fr 2fr;gap:9px}
+.admin-provider-form textarea{width:100%;padding:8px;background:#0D0D0D;border:1px solid #333;border-radius:6px;color:#FFF;font:10px var(--mono);resize:vertical}
+.admin-provider-form code,.admin-note code{color:#B8E986;font:9px var(--mono);background:#1a1a1a;padding:1px 4px;border-radius:4px}
+@media(max-width:560px){.admin-provider-grid{grid-template-columns:1fr}}

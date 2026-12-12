@@ -121,9 +121,10 @@ export default function VocabularyPage({ onPractice, onApplied, onAgent, onAskTu
     try {
       const prompt = buildVocabularyLookupPrompt(term)
       const status = await checkOllama()
-      if (!status.connected) throw new Error('Ollama is not connected. Start your local Ollama service and try again.')
-      const model = preferredLookupModel(Array.isArray(status.models) ? status.models : [])
-      if (!model) throw new Error('No chat model is installed in local Ollama. Install a chat-capable model and try again.')
+      const availableModels = Array.isArray(status.models) ? status.models : []
+      if (!status.connected && !availableModels.length) throw new Error('No models are connected. Start Ollama or add a cloud provider in Admin, then try again.')
+      const model = preferredLookupModel(availableModels)
+      if (!model) throw new Error('No chat model is installed. Install a chat-capable model or add a cloud provider and try again.')
 
       const messages = [{ role: 'user', content: prompt }]
       const startedAt = performance.now()

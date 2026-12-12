@@ -864,7 +864,7 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     try {
       const status = await checkOllama()
       setModels(status.models)
-      setConnection(status.connected ? 'connected' : 'offline')
+      setConnection(status.connected ? 'connected' : (status.models || []).some((item) => item.remote) ? 'cloud' : 'offline')
       setModel((current) => preferredTutorModel(status.models, current))
     } catch {
       setModels([])
@@ -1035,16 +1035,16 @@ function OllamaTutorPage({ initialContext, returnPage, onBack, onOpenScratch, on
     fileInputRef.current?.click()
   }
 
-  const ready = connection === 'connected' && Boolean(model)
+  const ready = (connection === 'connected' || connection === 'cloud') && Boolean(model)
   const visionReady = ready && models.find((item) => item.name === model)?.vision === true
   const draftPreview = prepareMathPreviewContent(draft)
   const showDraftPreview = draftPreview !== draft || ['$', '\\(', '\\[', '**', '__', '`'].some((marker) => draft.includes(marker))
   return (
     <div className="tutor-page">
-      <div className="page-title-row"><div><button className="back-link tutor-back" onClick={onBack}>← Back to {pageLabel(returnPage)}</button><p className="eyebrow">YOUR PRIVATE, LOCAL PHYSICS GUIDE</p><h1>Let’s figure it <em>out together.</em></h1><p className="page-description">Ask for a hint, a clearer explanation, or another way to think about the problem.</p></div><span className={`level-chip tutor-connection ${connection}`}><span className="tutor-connection-dot" />{connection === 'connected' ? 'Ollama connected' : connection === 'checking' ? 'Checking Ollama' : 'Ollama not connected'}</span></div>
+      <div className="page-title-row"><div><button className="back-link tutor-back" onClick={onBack}>← Back to {pageLabel(returnPage)}</button><p className="eyebrow">YOUR PRIVATE, LOCAL PHYSICS GUIDE</p><h1>Let’s figure it <em>out together.</em></h1><p className="page-description">Ask for a hint, a clearer explanation, or another way to think about the problem.</p></div><span className={`level-chip tutor-connection ${connection}`}><span className="tutor-connection-dot" />{connection === 'connected' ? 'Ollama connected' : connection === 'cloud' ? 'Cloud providers' : connection === 'checking' ? 'Checking Ollama' : 'Ollama not connected'}</span></div>
       <div className="tutor-layout">
         <section className="tutor-chat-card">
-          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>Ohm I Watt! tutor</strong><span>{ready ? `Running locally with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>) : <option value="">No local models found</option>}</select></div></header>
+          <header className="tutor-chat-header"><div className="tutor-avatar"><Icon name="spark" size={18} /></div><div className="tutor-header-copy"><strong>Ohm I Watt! tutor</strong><span>{ready ? `Running with ${model}` : 'Your questions stay on this device'}</span></div><div className="tutor-model-picker"><label htmlFor="ollama-model">MODEL</label><select id="ollama-model" value={model} onChange={(event) => setModel(event.target.value)} disabled={!models.length || sending} aria-label="Choose a local Ollama model" title={sending ? 'Stop the current turn before changing models' : 'Choose an installed local model'}>{models.length ? models.map((item) => <option key={item.name} value={item.name}>{item.name}{item.vision ? ' · vision' : ''}</option>) : <option value="">No local models found</option>}</select></div></header>
           <div className="tutor-transcript" aria-live="polite" aria-label="Tutoring conversation">
             {!messages.length && <div className="tutor-welcome"><img className="tutor-welcome-mark tutor-welcome-logo" src="/ohmiwatt-icon.png" alt="" /><p className="eyebrow">{ready ? 'READY WHEN YOU ARE' : 'LOCAL TUTORING'}</p><h2>{ready ? 'What are you working through?' : connection === 'checking' ? 'Checking for your local model…' : 'Your tutor runs with Ollama.'}</h2><p>{ready ? 'I can offer a hint first, explain a step, or help connect the physics to a circuit or semiconductor problem.' : 'Start Ollama and install a model on this device to enable private, in-app guidance.'}</p>{!ready && <div className="tutor-setup"><span>1</span><p>Start the Ollama app or service.</p><span>2</span><p>Install a model, for example <code>ollama pull qwen2.5:3b</code>.</p><span>3</span><p>Refresh this connection to begin.</p></div>}</div>}
             {messages.map((message, index) => <article className={`tutor-message ${message.role}${message.interrupted ? ' interrupted' : ''}`} key={`${message.role}-${index}`}><div className="tutor-message-head"><span className="tutor-message-label">{message.role === 'assistant' ? `OHM I WATT! TUTOR${message.interrupted ? ' · STOPPED' : ''}` : 'YOU'}</span><div className="tutor-message-actions">{message.role === 'user' && <button className="tutor-message-action" type="button" title="Edit this prompt and remove all later turns" aria-label="Revise this prompt and remove later turns" onClick={() => reviseMessage(index)}>Revise</button>}{message.role === 'assistant' && <button className="tutor-copy-button" onClick={() => onCopy(message.content, index)} aria-label={copiedMessage === index ? 'Tutor response copied' : 'Copy tutor response'}><Icon name={copiedMessage === index ? 'check' : 'copy'} size={13} />{copiedMessage === index ? 'Copied' : 'Copy'}</button>}</div></div>{message.previews?.length > 0 && <div className="tutor-message-images">{message.previews.map((src, imageIndex) => <img key={imageIndex} src={src} alt={`Diagram attached to your message ${imageIndex + 1}`} />)}</div>}<MathContent className="tutor-message-content" content={message.role === 'user' ? prepareMathPreviewContent(message.content) : message.content} />{message.interrupted && <p className="tutor-interrupted-note">Partial response; generation was stopped.</p>}{message.metrics && <InferenceMeter metrics={message.metrics} />}</article>)}
@@ -1082,7 +1082,7 @@ function CircuitBuilderPage({ result, error, onSolve, onAskTutor, speechRate = 1
   const [extractModel, setExtractModel] = useState(() => localStorage.getItem('ohmiwatt-solver-model') || '')
   useEffect(() => {
     let cancelled = false
-    checkOllama().then((status) => { if (!cancelled) setExtractModels(status.connected ? status.models : []) }).catch(() => {})
+    checkOllama().then((status) => { if (!cancelled) setExtractModels(status.models || []) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
   useEffect(() => {
@@ -1092,7 +1092,7 @@ function CircuitBuilderPage({ result, error, onSolve, onAskTutor, speechRate = 1
   async function readDiagram(file, onStatus, signal, hint = '') {
     const dataUrl = await readImageFile(file)
     const status = await checkOllama()
-    if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
+    if (!status.models?.length) throw new Error('No models available — start Ollama or add a cloud provider in Admin, then import the diagram again.')
     const saved = localStorage.getItem('ohmiwatt-ollama-model') || ''
     const manual = extractModel && status.models.find((item) => item.name === extractModel)
     if (manual && !manual.vision) throw new Error(`${manual.name} cannot read images — pick a model marked · vision in the extraction model list.`)

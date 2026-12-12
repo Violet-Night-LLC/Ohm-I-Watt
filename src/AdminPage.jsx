@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { checkOllama } from './ollama.js'
+import { checkOllama, getProviders, saveProvider, removeProvider, testProvider } from './ollama.js'
 import {
   APP_VERSION,
   AVATAR_COLORS,
@@ -70,6 +70,125 @@ function Section({ eyebrow, title, children }) {
   )
 }
 
+function parseModelsText(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [id, ...flags] = line.split('|').map((part) => part.trim())
+      return { id, vision: flags.some((flag) => /vision|image|multimodal/i.test(flag)) }
+    })
+    .filter((model) => model.id)
+}
+
+function ProviderSection({ onChanged }) {
+  const [providers, setProviders] = useState([])
+  const [form, setForm] = useState({ id: '', name: '', baseUrl: '', apiKey: '', modelsText: '' })
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState('')
+
+  useEffect(() => {
+    getProviders().then((payload) => setProviders(payload.providers || [])).catch(() => {})
+  }, [])
+
+  const models = parseModelsText(form.modelsText)
+
+  function patch(field) {
+    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  function editProvider(provider) {
+    setStatus('')
+    setForm({
+      id: provider.id,
+      name: provider.name,
+      baseUrl: provider.baseUrl,
+      apiKey: '',
+      modelsText: provider.models.map((model) => `${model.id}${model.vision ? ' | vision' : ''}`).join('\n'),
+    })
+  }
+
+  async function testConnection() {
+    setBusy('test')
+    setStatus('Testing the endpoint…')
+    try {
+      const result = await testProvider({ baseUrl: form.baseUrl, apiKey: form.apiKey })
+      if (!result.ok) {
+        setStatus(result.error || 'The endpoint did not accept the key.')
+      } else {
+        setStatus(`Connected — ${result.modelCount} model${result.modelCount === 1 ? '' : 's'} reported${result.models?.length ? `: ${result.models.slice(0, 8).join(', ')}${result.models.length > 8 ? '…' : ''}` : '.'}`)
+      }
+    } catch (error) {
+      setStatus(error.message || 'Could not reach the endpoint.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function submit() {
+    if (!form.baseUrl.trim() || !models.length || (!form.apiKey.trim() && !form.id)) {
+      setStatus('Add a base URL, at least one model, and an API key.')
+      return
+    }
+    setBusy('save')
+    setStatus('Saving provider…')
+    try {
+      const result = await saveProvider({ id: form.id || undefined, name: form.name, baseUrl: form.baseUrl, apiKey: form.apiKey, models })
+      setProviders(result.providers || [])
+      setForm({ id: '', name: '', baseUrl: '', apiKey: '', modelsText: '' })
+      setStatus('Provider saved — its models now appear in every model picker.')
+      onChanged?.()
+    } catch (error) {
+      setStatus(error.message || 'Could not save the provider.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function remove(id) {
+    try {
+      const result = await removeProvider(id)
+      setProviders(result.providers || [])
+      setStatus('Provider removed.')
+      onChanged?.()
+    } catch (error) {
+      setStatus(error.message || 'Could not remove the provider.')
+    }
+  }
+
+  return (
+    <Section eyebrow="CLOUD PROVIDERS" title="OpenAI-compatible endpoints">
+      <p className="admin-note">Add a frontier model behind an OpenAI-compatible API (OpenAI, OpenRouter, Groq, a LiteLLM relay, …). Its models appear in every picker as <code>provider:model</code> — tutor, diagram import, AI Performance all work the same. The API key is stored only in <code>server/providers.json</code> on this machine — never in browser storage or backups — and is sent only to the endpoint you enter.</p>
+      {providers.length > 0 && <ul className="admin-provider-list">
+        {providers.map((provider) => (
+          <li className="admin-provider-row" key={provider.id}>
+            <div className="admin-provider-info"><strong>{provider.name}</strong><small>{provider.baseUrl} · {provider.models.length} model{provider.models.length === 1 ? '' : 's'}{provider.models.some((model) => model.vision) ? ' · vision-capable' : ''}</small></div>
+            <div className="admin-provider-actions">
+              <button className="button button-subtle" onClick={() => editProvider(provider)}>Edit</button>
+              <ConfirmButton label="Remove" onConfirm={() => remove(provider.id)} />
+            </div>
+          </li>
+        ))}
+      </ul>}
+      <div className="admin-provider-form">
+        <div className="admin-provider-grid">
+          <label className="admin-profile-input"><small>Display name</small><input value={form.name} maxLength={40} placeholder="OpenAI" onChange={patch('name')} /></label>
+          <label className="admin-profile-input"><small>Base URL</small><input value={form.baseUrl} maxLength={200} placeholder="https://api.openai.com/v1" onChange={patch('baseUrl')} /></label>
+        </div>
+        <label className="admin-profile-input"><small>API key{form.id ? ' — leave blank to keep the saved key' : ''}</small><input type="password" value={form.apiKey} maxLength={300} placeholder="sk-…" autoComplete="off" onChange={patch('apiKey')} /></label>
+        <label className="admin-profile-input"><small>Models — one per line, add “ | vision” for image-capable models</small><textarea value={form.modelsText} rows={3} placeholder={'gpt-4o | vision\no3-mini'} onChange={patch('modelsText')} /></label>
+        <div className="admin-actions">
+          <button className="button button-primary" onClick={submit} disabled={busy === 'save'}>{busy === 'save' ? 'Saving…' : form.id ? 'Update provider' : 'Add provider'}</button>
+          <button className="button button-subtle" onClick={testConnection} disabled={busy === 'test' || !form.baseUrl.trim()}>{busy === 'test' ? 'Testing…' : 'Test connection'}</button>
+          {form.id && <button className="button button-subtle" onClick={() => setForm({ id: '', name: '', baseUrl: '', apiKey: '', modelsText: '' })}>Cancel edit</button>}
+        </div>
+      </div>
+      {status && <p className="admin-import-status" role="status">{status}</p>}
+    </Section>
+  )
+}
+
 export default function AdminPage({ records, inferenceHistory, settings, onSettingsChange, profile, onProfileChange, onResetProgress, onResetInference }) {
   const [models, setModels] = useState([])
   const [ollamaOnline, setOllamaOnline] = useState(null)
@@ -81,14 +200,16 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
   const mastered = readJson('ohmiwatt-vocabulary-progress', [])
   const courseProgress = readJson('ohmiwatt-course-progress', {})
 
-  useEffect(() => {
+  function refreshModels() {
     checkOllama()
       .then((status) => {
-        setOllamaOnline(status.connected === true)
+        setOllamaOnline(status.connected === true || (Array.isArray(status.models) && status.models.length > 0))
         setModels(Array.isArray(status.models) ? status.models : [])
       })
       .catch(() => setOllamaOnline(false))
-  }, [])
+  }
+
+  useEffect(refreshModels, [])
 
   function refreshUsage() {
     setUsage(storageUsage(localStorage))
@@ -230,6 +351,8 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
             <button role="switch" aria-checked={settings.reduceMotion} className={`admin-toggle ${settings.reduceMotion ? 'on' : ''}`} onClick={() => updateSettings({ reduceMotion: !settings.reduceMotion })}><span /></button>
           </label>
         </Section>
+
+        <ProviderSection onChanged={refreshModels} />
 
         <Section eyebrow="STORAGE" title="What's using space">
           <ul className="admin-usage">
