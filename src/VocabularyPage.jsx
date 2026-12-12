@@ -10,11 +10,8 @@ const FILTERS = ['All symbols', 'Needs review', 'Mastered']
 
 async function loadVocabulary() {
   try {
-    const response = await fetch('/src/data/ohmiwatt_data.json')
-    if (response.ok) {
-      const data = await response.json()
-      return data.vocabulary || []
-    }
+    const mod = await import('./data/ohmiwatt_data.json')
+    return mod.default.vocabulary || []
   } catch {
     // Fallback handled by component state
   }

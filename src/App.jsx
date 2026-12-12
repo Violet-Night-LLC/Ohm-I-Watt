@@ -15,12 +15,11 @@ import CalculatorPage from './CalculatorPage.jsx'
 
 async function loadOhmiwattData() {
   try {
-    const response = await fetch('/src/data/ohmiwatt_data.json')
-    if (response.ok) return response.json()
+    const mod = await import('./data/ohmiwatt_data.json')
+    return mod.default
   } catch {
-    // Fallback to embedded data if fetch fails
+    return null
   }
-  return null
 }
 
 const FALLBACK_NAV_ITEMS = [

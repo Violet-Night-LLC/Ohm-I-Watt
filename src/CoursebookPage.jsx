@@ -9,11 +9,8 @@ const STORAGE_KEY = 'ohmiwatt-course-progress'
 
 async function loadCourseChapters() {
   try {
-    const response = await fetch('/src/data/ohmiwatt_data.json')
-    if (response.ok) {
-      const data = await response.json()
-      return data.courseChapters || []
-    }
+    const mod = await import('./data/ohmiwatt_data.json')
+    return mod.default.courseChapters || []
   } catch {
     // Fallback handled by component state
   }
