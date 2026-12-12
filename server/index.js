@@ -121,7 +121,7 @@ function getInferenceMetrics(result) {
 }
 
 async function listModels() {
-  const response = await requestOllama('/api/tags')
+  const response = await requestOllama('/api/tags', {}, 15000)
   if (!response.ok) throw new Error('Ollama did not return its installed models.')
   const payload = await response.json()
   return (payload.models || [])
@@ -449,7 +449,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }
     })
     server.once('error', (error) => {
-      if (shouldOpen && error.code === 'EADDRINUSE' && attempts < 10) {
+      if (error.code === 'EADDRINUSE' && attempts < 10) {
         console.log(`Port ${port} is already in use; trying ${port + 1}.`)
         listen(port + 1, attempts + 1)
       } else {

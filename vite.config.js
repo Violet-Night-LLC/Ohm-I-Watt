@@ -1,9 +1,8 @@
 import { defineConfig } from 'vite'
 
+const apiProxy = { '/api': 'http://127.0.0.1:3001' }
+
 export default defineConfig({
-  server: {
-    proxy: {
-      '/api': 'http://127.0.0.1:3001',
-    },
-  },
+  server: { proxy: apiProxy },
+  preview: { proxy: apiProxy },
 })

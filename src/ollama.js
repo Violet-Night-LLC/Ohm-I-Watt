@@ -17,7 +17,7 @@ export async function readJsonResponse(response, endpoint) {
 export async function checkOllama() {
   const response = await fetch('/api/ollama/status', {
     headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20000),
   })
   return readJsonResponse(response, 'The Ollama status endpoint')
 }
@@ -25,7 +25,7 @@ export async function checkOllama() {
 export async function getOllamaMetrics() {
   const response = await fetch('/api/ollama/metrics', {
     headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20000),
   })
   return readJsonResponse(response, 'The Ollama metrics endpoint')
 }
