@@ -236,3 +236,7 @@ h1,h2,p{margin-top:0}
 .builder-page .circuit-builder{border:0;padding:0;background:transparent}
 .builder-page .circuit-builder svg{max-width:100%;height:auto}
 @media(max-width:900px){.builder-layout{grid-template-columns:1fr}}
+.cb-sketch{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px dashed #cfd6bf;border-radius:10px;background:#fafbf4}
+.cb-sketch-canvas{width:100%;border-radius:8px;background:#26262a;touch-action:none;cursor:crosshair}
+.cb-sketch-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cb-sketch-hint{color:#9a9c92;font-size:8.5px;flex:1;min-width:180px}

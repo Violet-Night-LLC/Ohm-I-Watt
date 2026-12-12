@@ -435,3 +435,5 @@ small,.page-description,.welcome-subtitle,.stat-label,.stat-note,.activity-time,
 .solver-stop:hover{border-color:#C96A5B;color:#C96A5B}
 .builder-model-field small{color:#888}
 .builder-page .circuit-builder{background:transparent;border-color:transparent;padding:0;margin-top:0}
+.cb-sketch{border-color:#444;background:#141414}
+.cb-sketch-hint{color:#888}

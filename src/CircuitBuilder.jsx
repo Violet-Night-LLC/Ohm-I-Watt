@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CircuitSchematic from './CircuitSchematic.jsx'
+import CircuitSketcher from './CircuitSketcher.jsx'
 import { collectLeaves, leafLabels, netGroup, netInput, resistorLeaf, solverLine, solverLineToTree } from './circuitNet.js'
 
 function updateTree(node, id, fn) {
@@ -62,6 +63,7 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
   const [extras, setExtras] = useState([])
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState('')
+  const [sketchOpen, setSketchOpen] = useState(false)
   const imageRef = useRef(null)
   const importAbortRef = useRef(null)
   useEffect(() => () => importAbortRef.current?.abort(), [])
@@ -119,28 +121,40 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
     }
   }
 
-  async function importImage(fileList) {
-    const file = [...(fileList || [])].find((item) => item.type.startsWith('image/'))
-    if (!file || !onExtractImage) return
+  async function runImport(file, hint = '') {
     setImporting(true)
     setImportNote('')
     const controller = new AbortController()
     importAbortRef.current = controller
     try {
-      const text = await onExtractImage(file, setImportNote, controller.signal)
+      const text = await onExtractImage(file, setImportNote, controller.signal, hint)
       try {
         applyParsedLine(text)
         setImportNote(`Diagram read into the builder: "${text}" — check the topology before solving.`)
+        return true
       } catch {
         setLineDraft(text)
         setImportNote(`The model returned "${text}" — edit the line above if needed, then press Load line.`)
+        return false
       }
     } catch (importError) {
       setImportNote(importError.name === 'AbortError' ? 'Stopped — the diagram import was cancelled.' : importError.message)
+      return false
     } finally {
       importAbortRef.current = null
       setImporting(false)
     }
+  }
+
+  async function importImage(fileList) {
+    const file = [...(fileList || [])].find((item) => item.type.startsWith('image/'))
+    if (!file || !onExtractImage) return
+    await runImport(file)
+  }
+
+  async function convertSketch(file) {
+    const done = await runImport(file, 'The drawing is a hand-drawn sketch: zigzag shapes are resistors and the long/short plate pair is the battery or supply.')
+    if (done) setSketchOpen(false)
   }
 
   return (
@@ -152,11 +166,13 @@ export default function CircuitBuilder({ onApply, onExtractImage }) {
       </div>
       <div className="cb-import">
         <input ref={imageRef} type="file" accept="image/*" hidden onChange={(event) => { importImage(event.target.files); event.target.value = '' }} />
-        <button className="button button-subtle" type="button" onClick={() => imageRef.current?.click()} disabled={importing || !onExtractImage}>{importing ? 'Reading diagram…' : 'Import from picture'}</button>
-        {importing && <button className="button button-subtle solver-stop" type="button" onClick={() => importAbortRef.current?.abort()}>Stop</button>}
+        <button className="button button-subtle" type="button" onClick={() => imageRef.current?.click()} disabled={importing || !onExtractImage}>{importing && !sketchOpen ? 'Reading diagram…' : 'Import from picture'}</button>
+        <button className="button button-subtle" type="button" onClick={() => setSketchOpen((open) => !open)} disabled={importing || !onExtractImage} aria-expanded={sketchOpen}>{sketchOpen ? 'Hide sketch pad' : 'Sketch it'}</button>
+        {importing && !sketchOpen && <button className="button button-subtle solver-stop" type="button" onClick={() => importAbortRef.current?.abort()}>Stop</button>}
         <input value={lineDraft} onChange={(event) => setLineDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') importLine() }} placeholder="…or paste a solver line: net = R1 || (R2 + R3), V = 12" aria-label="Solver line to import" />
         <button className="button button-subtle" type="button" onClick={importLine} disabled={!lineDraft.trim()}>Load line</button>
       </div>
+      {sketchOpen && <CircuitSketcher onConvert={convertSketch} busy={importing} onStop={() => importAbortRef.current?.abort()} />}
       {importNote && <p className="cb-import-note" aria-live="polite">{importNote}</p>}
       <CircuitSchematic tree={tree} values={values} loop emf={supplyKind === 'V' && supplyValue.trim() ? supplyValue.trim() : ''} />
       <p className="cb-expression"><span>Topology</span><code>net = {netInput(tree) || '…'}</code></p>

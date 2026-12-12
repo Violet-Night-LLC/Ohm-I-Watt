@@ -1090,7 +1090,7 @@ function CircuitBuilderPage({ result, error, onSolve, onAskTutor, speechRate = 1
     if (extractModel) localStorage.setItem('ohmiwatt-solver-model', extractModel)
     else localStorage.removeItem('ohmiwatt-solver-model')
   }, [extractModel])
-  async function readDiagram(file, onStatus, signal) {
+  async function readDiagram(file, onStatus, signal, hint = '') {
     const dataUrl = await readImageFile(file)
     const status = await checkOllama()
     if (!status.connected) throw new Error('Ollama is not connected — start it, then import the diagram again.')
@@ -1104,7 +1104,7 @@ function CircuitBuilderPage({ result, error, onSolve, onAskTutor, speechRate = 1
     onStatus?.(`${chosen} is reading the diagram — vision models can take a minute…`)
     const extractResult = await extractSolverInput({
       model: chosen,
-      problem: 'Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.',
+      problem: `${hint}${hint ? ' ' : ''}Read the resistor network in the attached circuit diagram and output the solver input line: the net = expression (series +, parallel ||) plus any resistor values, supply, and find target shown.`,
       mode: 'Series/Parallel',
       image: dataUrl.split(',')[1],
       signal,
