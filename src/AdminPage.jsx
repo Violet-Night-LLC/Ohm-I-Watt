@@ -214,10 +214,11 @@ export default function AdminPage({ records, inferenceHistory, settings, onSetti
             <span className="admin-field-label">Local model for tutor &amp; assistant</span>
             <select value={modelChoice} onChange={(event) => saveModel(event.target.value)} disabled={ollamaOnline === false}>
               {models.length === 0 && <option value="">{ollamaOnline === false ? 'Ollama offline' : 'No models found'}</option>}
-              {models.map((model) => <option key={model.name} value={model.name}>{model.name}</option>)}
+              {models.map((model) => <option key={model.name} value={model.name}>{model.name}{model.vision ? ' · vision' : ''}</option>)}
               {modelChoice && !models.some((model) => model.name === modelChoice) && <option value={modelChoice}>{modelChoice} (not installed)</option>}
             </select>
             <small>{ollamaOnline === false ? 'Start your local Ollama service to choose a model.' : 'Saved for the tutor, vocabulary lookup, and universal assistant.'}</small>
+            {models.length > 0 && <small className="admin-vision-list">{(() => { const vision = models.filter((model) => model.vision); return vision.length ? `Can read diagram images: ${vision.map((model) => model.name).join(', ')}` : 'No vision-capable models installed — pull one like qwen3-vl or llava to read diagram images.' })()}</small>}
           </label>
           <label className="admin-field">
             <span className="admin-field-label">Read-aloud speed <strong className="admin-field-value">{Number(settings.speechRate).toFixed(2)}×</strong></span>

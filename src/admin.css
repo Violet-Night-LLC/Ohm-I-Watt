@@ -157,3 +157,4 @@ html.reduce-motion *::after {
 .admin-profile-colors{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
 .admin-profile-swatch{width:20px;height:20px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .admin-profile-swatch.selected{border-color:#76B900}
+.admin-vision-list{color:#76B900;margin-top:6px;line-height:1.5}
