@@ -271,6 +271,151 @@ function networkDiagramProblem(level) {
   }
 }
 
+// Mixed circuits: a supply drives a compound series+parallel network and the
+// question asks for a branch quantity — the learner must propagate voltage and
+// current down the tree, not just collapse it.
+
+function evalNetTreeNum(node, numbers) {
+  if (node.kind === 'resistor') return numbers.get(node)
+  const kids = node.children.map((child) => evalNetTreeNum(child, numbers))
+  return node.kind === 'series' ? kids.reduce((sum, r) => sum + r, 0) : 1 / kids.reduce((sum, r) => sum + 1 / r, 0)
+}
+
+// Voltage across each leaf given vAcross across node: parallel children share
+// the node's voltage, series children share it in proportion to resistance.
+function distributeNet(node, vAcross, numbers, out) {
+  if (node.kind === 'resistor') {
+    out.set(node, { V: vAcross, I: vAcross / numbers.get(node) })
+    return
+  }
+  if (node.kind === 'parallel') {
+    node.children.forEach((child) => distributeNet(child, vAcross, numbers, out))
+    return
+  }
+  const total = evalNetTreeNum(node, numbers)
+  node.children.forEach((child) => distributeNet(child, vAcross * evalNetTreeNum(child, numbers) / total, numbers, out))
+}
+
+const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉'
+const subscript = (digits) => String(digits).split('').map((d) => SUBSCRIPT_DIGITS[Number(d)]).join('')
+
+function mixedCircuitProblem(level) {
+  const L = () => netLeaf()
+  const templates = [
+    { min: 1, build: () => ({ kind: 'series', children: [L(), { kind: 'parallel', children: [L(), L()] }, L()] }) },
+    // The textbook shape: a lone resistor in parallel with a series pair.
+    { min: 1, build: () => ({ kind: 'series', children: [L(), { kind: 'parallel', children: [L(), { kind: 'series', children: [L(), L()] }] }, L()] }) },
+    { min: 2, build: () => ({ kind: 'series', children: [{ kind: 'parallel', children: [L(), L()] }, { kind: 'parallel', children: [L(), L()] }] }) },
+    { min: 2, build: () => ({ kind: 'series', children: [L(), { kind: 'parallel', children: [{ kind: 'series', children: [L(), L()] }, { kind: 'series', children: [L(), L()] }] }] }) },
+    { min: 3, build: () => ({ kind: 'series', children: [L(), { kind: 'parallel', children: [L(), L(), L()] }, L()] }) },
+    { min: 3, build: () => ({ kind: 'series', children: [L(), { kind: 'parallel', children: [L(), { kind: 'series', children: [L(), { kind: 'parallel', children: [L(), L()] }] }] }] }) },
+  ]
+  const allowed = templates.filter((template) => level >= template.min)
+  const tree = allowed[randomInt(0, allowed.length - 1)].build()
+
+  const leaves = []
+  const collect = (node) => { if (node.kind === 'resistor') leaves.push(node); else node.children.forEach(collect) }
+  collect(tree)
+  const labels = new Map(leaves.map((leaf, index) => [leaf, `R${index + 1}`]))
+  const numbers = new Map()
+  const values = {}
+  leaves.forEach((leaf, index) => {
+    const ohms = randomInt(2, 12 + level * 4)
+    numbers.set(leaf, ohms)
+    values[`R${index + 1}`] = `${ohms} Ω`
+  })
+  const Req = evalNetTreeNum(tree, numbers)
+  const V = randomInt(6, 12 + level * 6)
+  const Itotal = V / Req
+  const leafQuantities = new Map()
+  distributeNet(tree, V, numbers, leafQuantities)
+
+  // A leaf inside a parallel group makes the interesting target — a trunk leaf
+  // just carries the supply current.
+  const parentOf = new Map()
+  const markParents = (node) => (node.children || []).forEach((child) => { parentOf.set(child, node); markParents(child) })
+  markParents(tree)
+  const branchLeaves = leaves.filter((leaf) => parentOf.get(leaf)?.kind === 'parallel')
+  const targets = branchLeaves.length ? branchLeaves : leaves
+  const target = targets[randomInt(0, targets.length - 1)]
+  const tLabel = labels.get(target)
+  const tNum = tLabel.slice(1)
+  const tSub = subscript(tNum)
+  const { V: Vt, I: It } = leafQuantities.get(target)
+  const Rt = numbers.get(target)
+
+  const givens = leaves.map((leaf, index) => `R${index + 1} = ${numbers.get(leaf)} Ω`)
+  const givensLatex = givens.map((given) => given.replace(/(\d+) Ω/, '$1\\,\\Omega').replace(/R(\d)/, 'R_$1')).join(',\\; ')
+  const netTex = describeNetTree(tree, labels).slice(1, -1)
+  const expression = `${givens.join(', ')}, V = ${V} V`
+  const mathLatex = `${givensLatex},\\; V = ${V}\\,\\mathrm{V}`
+  const diagram = { tree, values, emf: `${V} V` }
+  const reduceSteps = [
+    `Read the network from the diagram: $R_{\\text{eq}} = ${netTex}$ — series adds, parallel branches combine by reciprocals.`,
+    `Reducing inside-out: $R_{\\text{eq}} = ${formatNumber(Req)}\\,\\Omega$, so the supply current is $I = \\frac{V}{R_{\\text{eq}}} = \\frac{${V}}{${formatNumber(Req)}} = ${formatNumber(Itotal)}\\,\\mathrm{A}$.`,
+  ]
+
+  // Distractors model the classic slips — supply current instead of branch
+  // current, full supply voltage across one resistor — and are filtered so a
+  // coincidental duplicate never reaches the option list.
+  const mcq = (value, unit, candidates) => {
+    const answer = `${formatNumber(value)} ${unit}`
+    const seen = new Set([answer])
+    const distractors = []
+    for (const candidate of candidates) {
+      const text = `${formatNumber(candidate)} ${unit}`
+      if (seen.has(text)) continue
+      seen.add(text)
+      distractors.push(text)
+      if (distractors.length === 3) break
+    }
+    return { answer, options: shuffledOptions(answer, distractors) }
+  }
+
+  const roll = randomInt(1, 10)
+  if (roll <= 5) {
+    const { answer, options } = mcq(It, 'A', [Itotal, V / Rt, It * 2, It / 2, It * 1.5, It / 1.5, It + 0.5, Math.max(0.01, It - 0.5)])
+    return {
+      skill: 'Mixed Circuits',
+      prompt: `A cell of voltage V = ${V} V drives the resistor network shown. What current, I${tSub}, flows through ${tLabel}?`,
+      expression, mathLatex, diagram,
+      answer,
+      options,
+      steps: [...reduceSteps,
+        `Tracing the voltage down through the network puts $V_{${tNum}} = ${formatNumber(Vt)}\\,\\mathrm{V}$ across ${tLabel}.`,
+        `Branch current: $I_{${tNum}} = \\frac{V_{${tNum}}}{R_{${tNum}}} = \\frac{${formatNumber(Vt)}}{${Rt}} = ${answer}$.`,
+      ],
+    }
+  }
+  if (roll <= 8) {
+    const { answer, options } = mcq(Vt, 'V', [V, Vt * 2, Math.abs(V - Vt), Itotal * Rt, Vt * 1.5, Vt / 2])
+    return {
+      skill: 'Mixed Circuits',
+      prompt: `A cell of voltage V = ${V} V drives the resistor network shown. What is the potential difference across ${tLabel}?`,
+      expression, mathLatex, diagram,
+      answer,
+      options,
+      steps: [...reduceSteps,
+        `Sharing the supply through the series sections and splitting it across the parallel group leaves $V_{${tNum}} = ${formatNumber(Vt)}\\,\\mathrm{V}$ across ${tLabel}.`,
+        `Check: the branch then carries $I_{${tNum}} = \\frac{V_{${tNum}}}{R_{${tNum}}} = ${formatNumber(It)}\\,\\mathrm{A}$.`,
+      ],
+    }
+  }
+  const P = It * It * Rt
+  const { answer, options } = mcq(P, 'W', [Itotal * Itotal * Rt, (V * V) / Rt, Vt * Itotal, P * 2, P / 2, V * It])
+  return {
+    skill: 'Mixed Circuits',
+    prompt: `A cell of voltage V = ${V} V drives the resistor network shown. How much power does ${tLabel} dissipate?`,
+    expression, mathLatex, diagram,
+    answer,
+    options,
+    steps: [...reduceSteps,
+      `The branch through ${tLabel} carries $I_{${tNum}} = ${formatNumber(It)}\\,\\mathrm{A}$ (its section drops $${formatNumber(Vt)}\\,\\mathrm{V}$).`,
+      `Power: $P_{${tNum}} = I_{${tNum}}^{2} R_{${tNum}} = (${formatNumber(It)})^{2} \\times ${Rt} = ${answer}$.`,
+    ],
+  }
+}
+
 function driftVelocityProblem(level) {
   const n = (randomInt(5, 10) * 1e28).toExponential(1)
   const A = randomInt(1, 3) * 1e-6
@@ -508,6 +653,8 @@ export function createProblem(skill, level = 1) {
       return powerProblem(level)
     case 'Series/Parallel':
       return seriesParallelProblem(level)
+    case 'Mixed Circuits':
+      return mixedCircuitProblem(level)
     case 'Drift Velocity':
       return driftVelocityProblem(level)
     case 'Carrier Concentration':

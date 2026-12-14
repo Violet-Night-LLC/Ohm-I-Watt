@@ -1440,6 +1440,13 @@
       "progress": 0
     },
     {
+      "name": "Mixed Circuits",
+      "detail": "Branch currents & voltages",
+      "icon": "+∥",
+      "tone": "green",
+      "progress": 0
+    },
+    {
       "name": "Drift Velocity",
       "detail": "I = n A e v_d",
       "icon": "v_d",
@@ -1499,6 +1506,14 @@
       "time": "5 min",
       "icon": "∑",
       "tone": "peach"
+    },
+    {
+      "name": "Mixed Circuit Analysis",
+      "skill": "Mixed Circuits",
+      "questions": 5,
+      "time": "6 min",
+      "icon": "+∥",
+      "tone": "green"
     },
     {
       "name": "Semiconductor Doping",

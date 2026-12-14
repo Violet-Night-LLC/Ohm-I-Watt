@@ -1,7 +1,7 @@
 # Ohm I Watt! project notes
 
 - Offline-first React app built with Vite, adapted from the CalcuLust codebase. NCERT Physics Class 12: Unit 3 (Current Electricity) and Unit 14 (Semiconductors).
-- Learning history is stored in the browser under `ohmiwatt-progress`; the solver uses a local deterministic physics engine in `src/math.js` (8 skills: Ohm's Law, Power, Series/Parallel, Drift Velocity, Carrier Concentration, Diode Equation, BJT Gains, JFET/MOSFET).
+- Learning history is stored in the browser under `ohmiwatt-progress`; the solver uses a local deterministic physics engine in `src/math.js` (8 solver skills: Ohm's Law, Power, Series/Parallel, Drift Velocity, Carrier Concentration, Diode Equation, BJT Gains, JFET/MOSFET — plus a practice-only Mixed Circuits skill that generates compound-network diagram problems asking for branch currents, voltages, and powers).
 - The app was renamed from ElectraLab; `src/storage-migration.js` runs before render and copies any legacy `electralab-*` keys to `ohmiwatt-*`. Admin imports also accept `app: 'electralab'` backups and rewrite their keys.
 - Applied physics scenarios are generated locally for Circuit Analysis, Semiconductor Devices, and Electronic Design (`createAppliedProblem` returns `skill: 'Applied Physics'`).
 - All offline content lives in `src/data/ohmiwatt_data.json` (`courseChapters`, `vocabulary`, `solverSkills`, `quizTopics`, `appliedFields`); `practice.value` fields must reference real solver skill names.

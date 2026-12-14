@@ -6,6 +6,7 @@ const SKILLS = [
   "Ohm's Law",
   'Power',
   'Series/Parallel',
+  'Mixed Circuits',
   'Drift Velocity',
   'Carrier Concentration',
   'Diode Equation',
@@ -26,6 +27,49 @@ test('generated problems have one selectable answer and worked steps', () => {
         assert.ok(problem.steps.length >= 3)
         assert.ok(problem.steps.every((step) => step.length > 0))
       }
+    }
+  }
+})
+
+test('mixed circuit problems carry a physically verifiable branch answer', () => {
+  for (let level = 1; level <= 5; level += 1) {
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const problem = createProblem('Mixed Circuits', level)
+      assert.ok(problem.diagram?.tree, 'mixed problems render a circuit diagram')
+      assert.ok(problem.diagram.emf, 'the supply voltage shows on the diagram')
+
+      const values = {}
+      for (const part of problem.expression.split(',')) {
+        const match = part.trim().match(/^(R\d+|V) = ([\d.]+)/)
+        if (match) values[match[1]] = parseFloat(match[2])
+      }
+      const leaves = []
+      const collect = (node) => (node.kind === 'resistor' ? leaves.push(node) : node.children.forEach(collect))
+      collect(problem.diagram.tree)
+      const numbers = new Map(leaves.map((leaf, index) => [leaf, values[`R${index + 1}`]]))
+      const evalN = (node) => {
+        if (node.kind === 'resistor') return numbers.get(node)
+        const kids = node.children.map(evalN)
+        return node.kind === 'series' ? kids.reduce((sum, r) => sum + r, 0) : 1 / kids.reduce((sum, r) => sum + 1 / r, 0)
+      }
+      const leafV = new Map()
+      const leafI = new Map()
+      const distribute = (node, v) => {
+        if (node.kind === 'resistor') { leafV.set(node, v); leafI.set(node, v / numbers.get(node)); return }
+        if (node.kind === 'parallel') { node.children.forEach((child) => distribute(child, v)); return }
+        const total = evalN(node)
+        node.children.forEach((child) => distribute(child, v * evalN(child) / total))
+      }
+      distribute(problem.diagram.tree, values.V)
+
+      const leaf = leaves[parseInt(problem.prompt.match(/R(\d+)/)[1], 10) - 1]
+      const expected = problem.prompt.includes('current')
+        ? leafI.get(leaf)
+        : problem.prompt.includes('potential difference')
+          ? leafV.get(leaf)
+          : leafI.get(leaf) ** 2 * numbers.get(leaf)
+      const reported = parseFloat(problem.answer)
+      assert.ok(Math.abs(reported - expected) <= Math.max(0.01, expected * 0.01), `${problem.prompt} → ${problem.answer}, expected ≈ ${expected}`)
     }
   }
 })
@@ -60,17 +104,17 @@ test('the local solver returns accurate physics answers with worked steps', () =
 })
 
 test('solver results always include the skill name and worked steps', () => {
-  for (const mode of SKILLS) {
-    const example = {
-      "Ohm's Law": 'V = 12, R = 6',
-      'Power': 'V = 12, I = 2',
-      'Series/Parallel': 'R1 = 10, R2 = 20',
-      'Drift Velocity': 'n = 8.5e28, A = 1e-6, I = 5',
-      'Carrier Concentration': 'Nd = 1e16, ni = 1.5e10',
-      'Diode Equation': 'I0 = 1e-12, V = 0.7',
-      'BJT Gains': 'beta = 100, IB = 20',
-      'JFET/MOSFET': 'IDSS = 8, VP = -4, VGS = -1',
-    }[mode]
+  const examples = {
+    "Ohm's Law": 'V = 12, R = 6',
+    'Power': 'V = 12, I = 2',
+    'Series/Parallel': 'R1 = 10, R2 = 20',
+    'Drift Velocity': 'n = 8.5e28, A = 1e-6, I = 5',
+    'Carrier Concentration': 'Nd = 1e16, ni = 1.5e10',
+    'Diode Equation': 'I0 = 1e-12, V = 0.7',
+    'BJT Gains': 'beta = 100, IB = 20',
+    'JFET/MOSFET': 'IDSS = 8, VP = -4, VGS = -1',
+  }
+  for (const [mode, example] of Object.entries(examples)) {
     const result = solveMathInput(mode, example)
     assert.equal(result.skill, mode)
     assert.ok(result.answer.length > 0)
